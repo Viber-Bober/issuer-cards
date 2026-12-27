@@ -1,0 +1,18 @@
+[
+  {
+    "company": "BBBY",
+    "name": "Bed Bath & Beyond",
+    "filed": "2021-04-22",
+    "form": "10-K, fiscal year ended 2021-02-27",
+    "file": "bbby_10k_2021.htm",
+    "url": "https://www.sec.gov/Archives/edgar/data/886158/000088615821000015/bbby-20210227.htm"
+  },
+  {
+    "company": "WSM",
+    "name": "Williams-Sonoma",
+    "filed": "2022-03-28",
+    "form": "10-K, fiscal year ended 2022-01-30",
+    "file": "wsm_10k_2022.htm",
+    "url": "https://www.sec.gov/Archives/edgar/data/719955/000162828022007494/wsm-20220130.htm"
+  }
+]

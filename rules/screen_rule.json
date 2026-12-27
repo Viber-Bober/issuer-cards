@@ -1,0 +1,12 @@
+{
+ "current_year": 2025,
+ "flag": "the highest fifth of gap in each year (count = round(n/5))",
+ "gap": "(net income - (operating cash flow - capital expenditure)) / assets",
+ "history_years": [
+  2012,
+  2024
+ ],
+ "name": "earnings far above free cash flow -> does profitability fall next year",
+ "outcome": "net income / assets in year t+1 is lower than in year t",
+ "universe": "SEC XBRL frames: firms with NetIncomeLoss, operating cash flow, capital expenditure (PaymentsToAcquirePropertyPlantAndEquipment, else PaymentsToAcquireProductiveAssets) and year-end Assets of at least 100 million USD; banks and insurers left out (any Deposits or PremiumsEarnedNet in that year)"
+}

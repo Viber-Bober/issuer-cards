@@ -1,0 +1,10 @@
+data/
+out/
+cards/
+model_io/
+evidence/
+.env
+sec_contact.txt
+__pycache__/
+.local/
+.DS_Store

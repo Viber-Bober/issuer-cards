@@ -1,0 +1,69 @@
+{
+ "written": "before the first search run; a right place is any passage with a sentence matching the pattern. Patterns that matched nothing were widened before the search was run (decimal points had cut sentences).",
+ "reports": [
+  "BBBY",
+  "WSM"
+ ],
+ "questions": [
+  {
+   "id": "q01",
+   "question": "How much cash and cash equivalents did the company have?",
+   "gold": "cash and cash equivalents (of |were |was |totaled |totaling |balance of )(?:[^.]|\\.\\d){0,40}\\$ ?[\\d,.]+ ?(million|billion)"
+  },
+  {
+   "id": "q02",
+   "question": "What revolving credit facility does the company have?",
+   "gold": "revolving (credit )?facility(?:[^.]|\\.\\d){0,120}\\$ ?[\\d,.]+ ?(million|billion)|\\$ ?[\\d,.]+ ?(million|billion)(?:[^.]|\\.\\d){0,80}revolving (credit )?facility"
+  },
+  {
+   "id": "q03",
+   "question": "How could the COVID-19 pandemic affect the business?",
+   "gold": "COVID-19(?:[^.]|\\.\\d){0,200}(adverse|materially) ?(ly)? ?(affect|impact|effect)"
+  },
+  {
+   "id": "q04",
+   "question": "What risks come from foreign suppliers, imports and tariffs?",
+   "gold": "(tariffs|foreign (suppliers|sources|vendors|manufacturers)|imported merchandise)(?:[^.]|\\.\\d){0,200}(adverse|increase|disrupt|affect)"
+  },
+  {
+   "id": "q05",
+   "question": "How much did the company spend on share repurchases?",
+   "gold": "repurchased (?:[^.]|\\.\\d){0,100}shares(?:[^.]|\\.\\d){0,120}\\$ ?[\\d,.]+ ?(million|billion)"
+  },
+  {
+   "id": "q06",
+   "question": "What could happen after a cyber attack or a data security breach?",
+   "gold": "(cyber|security breach|breach(es)? of)[\\s\\S]{0,300}(adverse|harm|liabilit|damage|disrupt)"
+  },
+  {
+   "id": "q07",
+   "question": "By what percentage did comparable sales change?",
+   "gold": "comparable (brand )?(net )?(sales|revenues?)(?:[^.]|\\.\\d){0,120}(increased|decreased|grew|declined|increase|decrease|growth)(?:[^.]|\\.\\d){0,40}\\d+(\\.\\d+)? ?%"
+  },
+  {
+   "id": "q08",
+   "question": "What capital expenditures does the company plan?",
+   "gold": "capital expenditures(?:[^.]|\\.\\d){0,200}(expect|plan|anticipat)|(expect|plan|anticipat)(?:[^.]|\\.\\d){0,120}capital expenditures"
+  },
+  {
+   "id": "q09",
+   "question": "Does the company depend on key personnel?",
+   "gold": "(key (personnel|employees|management|executives)|senior management)(?:[^.]|\\.\\d){0,200}(loss|retain|depend|attract)|(loss|depend|retain)(?:[^.]|\\.\\d){0,120}(key (personnel|employees)|senior management)"
+  },
+  {
+   "id": "q10",
+   "question": "How does seasonality affect results?",
+   "gold": "season(al|ality)(?:[^.]|\\.\\d){0,200}(sales|revenues?|earnings|results|quarter|holiday)"
+  },
+  {
+   "id": "q11",
+   "question": "How many stores does the company operate?",
+   "gold": "(operat(e|ed|es|ing)|had) (?:[^.]|\\.\\d){0,40}[\\d,]{2,} (retail )?stores"
+  },
+  {
+   "id": "q12",
+   "question": "Could vendors change payment terms or stop shipping merchandise?",
+   "gold": "(vendors?|suppliers?)[\\s\\S]{0,300}(payment terms|credit)|(payment terms|trade credit)[\\s\\S]{0,300}(vendors?|suppliers?)"
+  }
+ ]
+}

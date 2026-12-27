@@ -1,0 +1,234 @@
+{
+ "id": "investDailyCards01",
+ "name": "Invest - daily SEC cards (20 firms)",
+ "active": false,
+ "settings": {
+  "executionOrder": "v1",
+  "timezone": "Europe/Prague"
+ },
+ "nodes": [
+  {
+   "id": "every-day-07:13",
+   "name": "Every day 07:13",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "cronExpression",
+       "expression": "13 7 * * *"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "run-by-hand",
+   "name": "Run by hand",
+   "type": "n8n-nodes-base.manualTrigger",
+   "typeVersion": 1,
+   "position": [
+    0,
+    200
+   ],
+   "parameters": {}
+  },
+  {
+   "id": "build-cards",
+   "name": "Build cards",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    260,
+    0
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "http://127.0.0.1:8766/daily",
+    "options": {
+     "timeout": 900000
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({refresh: true}) }}"
+   },
+   "retryOnFail": true,
+   "maxTries": 3,
+   "waitBetweenTries": 5000,
+   "onError": "continueErrorOutput"
+  },
+  {
+   "id": "anything-new",
+   "name": "Anything new",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    520,
+    0
+   ],
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "typeValidation": "strict",
+      "version": 2
+     },
+     "combinator": "or",
+     "conditions": [
+      {
+       "id": "c1",
+       "leftValue": "={{ $json.changed }}",
+       "rightValue": 0,
+       "operator": {
+        "type": "number",
+        "operation": "gt"
+       }
+      },
+      {
+       "id": "c2",
+       "leftValue": "={{ $json.failed.length }}",
+       "rightValue": 0,
+       "operator": {
+        "type": "number",
+        "operation": "gt"
+       }
+      }
+     ]
+    },
+    "options": {}
+   }
+  },
+  {
+   "id": "send-notice",
+   "name": "Send notice",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    780,
+    -80
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "http://127.0.0.1:8766/notify",
+    "options": {
+     "timeout": 900000
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json) }}"
+   },
+   "retryOnFail": true,
+   "maxTries": 3,
+   "waitBetweenTries": 5000,
+   "onError": "continueErrorOutput"
+  },
+  {
+   "id": "nothing-new",
+   "name": "Nothing new",
+   "type": "n8n-nodes-base.noOp",
+   "typeVersion": 1,
+   "position": [
+    780,
+    120
+   ],
+   "parameters": {}
+  },
+  {
+   "id": "record-error",
+   "name": "Record error",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    780,
+    320
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "http://127.0.0.1:8766/error",
+    "options": {
+     "timeout": 900000
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({error: $json.error ?? $json}) }}"
+   }
+  }
+ ],
+ "connections": {
+  "Every day 07:13": {
+   "main": [
+    [
+     {
+      "node": "Build cards",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Run by hand": {
+   "main": [
+    [
+     {
+      "node": "Build cards",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Build cards": {
+   "main": [
+    [
+     {
+      "node": "Anything new",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Record error",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Anything new": {
+   "main": [
+    [
+     {
+      "node": "Send notice",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Nothing new",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Send notice": {
+   "main": [
+    [],
+    [
+     {
+      "node": "Record error",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ }
+}
