@@ -1,4 +1,4 @@
-"""Measures the search on two real annual reports. Questions and patterns are fixed beforehand (hash).
+"""Measures the search on real annual reports. Questions and patterns are fixed beforehand (hash).
 
   python3 invest.py eval
 """
@@ -12,33 +12,36 @@ import textsearch
 ROOT = app.ROOT
 
 
-def reports():
-    return {d['company']: d for d in json.loads((ROOT / 'rules' / 'rag_docs.json').read_text())}
+def reports(dataset='golden'):
+    filename = 'rag_docs.json' if dataset == 'golden' else f'{dataset}_docs.json'
+    return {d['company']: d for d in json.loads((ROOT / 'rules' / filename).read_text())}
 
 
-def golden():
-    body = (ROOT / 'rules' / 'golden.json').read_bytes()
-    stored = ROOT / 'rules' / 'golden.sha256'
-    if stored.exists() and hashlib.sha256(body).hexdigest() != stored.read_text().split()[0]:
-        raise SystemExit('rules/golden.json was changed after it was fixed. Not running.')
+def golden(dataset='golden'):
+    if dataset not in ('golden', 'holdout', 'holdout2'):
+        raise ValueError('unknown set')
+    body = (ROOT / 'rules' / f'{dataset}.json').read_bytes()
+    stored = ROOT / 'rules' / f'{dataset}.sha256'
+    if hashlib.sha256(body).hexdigest() != stored.read_text().split()[0]:
+        raise SystemExit(f'rules/{dataset}.json was changed after it was fixed. Not running.')
     return json.loads(body)
 
 
-def intact(db, gold, missing=()):
+def intact(db, gold, missing=(), dataset='golden'):
     """Which questions have a matching sentence at all (does not look at the search)."""
     out = {}
     for ticker in (t for t in gold['reports'] if t not in missing):
-        url = reports()[ticker]['url']
+        url = reports(dataset)[ticker]['url']
         chunks = textsearch.load(db, url)
         for q in gold['questions']:
             out[ticker, q['id']] = [c['id'] for c in chunks if re.search(q['gold'], c['text'], re.I)]
     return out
 
 
-def prepare(db):
+def prepare(db, dataset='golden'):
     """Indexes the reports that can be had; returns {ticker: reason} for the others."""
     missing = {}
-    for d in reports().values():
+    for d in reports(dataset).values():
         try:
             textsearch.add(db, d['company'], '10-K', d['filed'], d['url'])
         except RuntimeError as error:
@@ -46,11 +49,11 @@ def prepare(db):
     return missing
 
 
-def evaluate(db, gold, missing=()):
+def evaluate(db, gold, missing=(), dataset='golden'):
     rows = []
-    right = intact(db, gold, missing)
+    right = intact(db, gold, missing, dataset)
     for ticker in (t for t in gold['reports'] if t not in missing):
-        url = reports()[ticker]['url']
+        url = reports(dataset)[ticker]['url']
         total = len(textsearch.load(db, url))
         for q in gold['questions']:
             good = right[ticker, q['id']]
@@ -65,27 +68,29 @@ def evaluate(db, gold, missing=()):
         out = 0.0
         for r in usable:
             miss = 1.0
-            for i in range(k):
+            for i in range(min(k, r['passages'])):
                 miss *= (r['passages'] - r['matching'] - i) / (r['passages'] - i)
             out += 1 - max(miss, 0)
-        return out / n
+        return out / n if n else 0
     return dict(questions=len(rows), with_a_right_place=n,
                 hit_at_1=sum(r['rank'] == 1 for r in usable),
                 hit_at_5=sum(r['rank'] is not None for r in usable),
                 random_hit_at_1=round(chance(1), 2), random_hit_at_5=round(chance(5), 2), rows=rows)
 
 
-def run():
+def run(dataset='golden'):
+    gold = golden(dataset)
+    stem = 'rag_eval' if dataset == 'golden' else f'rag_eval_{dataset}'
     db = textsearch.connect()
-    missing = prepare(db)
-    result = evaluate(db, golden(), missing)
+    missing = prepare(db, dataset)
+    result = evaluate(db, gold, missing, dataset)
     result['not_measured'] = missing
     db.close()
-    done = [d for t, d in reports().items() if t not in missing]
+    done = [d for t, d in reports(dataset).items() if t not in missing]
     lines = [f'# Search measurement on {len(done)} real 10-K report(s)', '',
              'Reports: ' + '; '.join(f"{d['name']} 10-K filed {d['filed']} {d['url']}" for d in done),
              *[f'NOT measured: {t} ({why})' for t, why in missing.items()],
-             'Questions and right-answer patterns were fixed before the first search (rules/golden.sha256).',
+             f'Questions and right-answer patterns were fixed before the first search (rules/{dataset}.sha256).',
              'A right place = a passage with a sentence matching the pattern. This is a rough automatic check,',
              'not a person reading the answers.', '',
              f"Questions with a right place in the report: {result['with_a_right_place']} of {result['questions']}.",
@@ -96,6 +101,6 @@ def run():
              '| Firm | Question | Right passages | Rank of first right one |', '|---|---|---|---|']
     lines += [f"| {r['company']} | {r['question']} | {r['matching']} | {r['rank'] or '-'} |" for r in result['rows']]
     (ROOT / 'out').mkdir(exist_ok=True)
-    (ROOT / 'out' / 'rag_eval.md').write_text('\n'.join(lines) + '\n')
-    (ROOT / 'out' / 'rag_eval.json').write_text(json.dumps(result, indent=1))
+    (ROOT / 'out' / f'{stem}.md').write_text('\n'.join(lines) + '\n')
+    (ROOT / 'out' / f'{stem}.json').write_text(json.dumps(result, indent=1))
     return result

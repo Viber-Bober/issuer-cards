@@ -1,9 +1,10 @@
 """Search in the text of annual reports: SEC 10-K -> sections -> numbered paragraphs -> SQLite ->
 keyword ranking (BM25, FTS5) -> passage with firm, report, section, paragraph numbers and a link.
 
-The HTML reader, the ranking and the quoting are vendor/rag.py.
+The HTML reader and the quoting are in vendor/rag.py.
 This is search by words, not by meaning.
 """
+from contextlib import closing
 import hashlib
 import json
 import re
@@ -78,7 +79,10 @@ def add(db, company, form, filed, url, html=None):
     if db.execute('SELECT 1 FROM report WHERE url=?', (url,)).fetchone():
         return
     if html is None:
-        html = sec.get(url).decode('utf-8', 'replace')
+        body = sec.get(url)
+        if body is None:
+            raise RuntimeError('Report missing from cache: ' + url)
+        html = body.decode('utf-8', 'replace')
     found, missing = passages(company, html)
     with db:
         db.execute('INSERT INTO report VALUES(?,?,?,?,?)', (url, company, form, filed, json.dumps(missing)))
@@ -98,8 +102,100 @@ def link(url, sentence):
     return url + '#:~:text=' + url_quote(' '.join(words), safe='')
 
 
+FILLER = set('please tell me about explain describe give us our this these those some any might should'.split())
+FILLER.update("much many here more most very also if go get make really whether".split())
+
+# Each row links everyday vocabulary with common filing terminology.
+GROUPS = """
+supplier vendor supply_chain
+lawsuit litigation proceedings claims settlement legal_proceedings
+debt borrowings indebtedness
+sale revenue
+employee people workforce personnel workers headcount employed human_capital
+salary wage compensation payroll base_pay
+retirement pension benefits defined_benefit
+training education
+sell product service manufacture distribute
+biggest largest major significant
+client customer
+depend reliance concentration
+deliver supply shipment disruption
+damage harm adverse impact
+cyberattack cybersecurity breach cyber incidents
+privacy data confidential private_information
+cash liquidity cash_flows
+generate provided
+borrow availability capacity unused credit_facility
+credit revolving facility revolver
+loan lending advances
+bond note debenture
+pay repay repayment maturity maturities due long_term_debt
+spend spending expenditures capital capital_expenditures
+building property facilities plant
+equipment machinery
+growth increase higher grew
+decline decrease lower down
+profit earnings net_income
+dilution diluted dilutive
+currency exchange foreign foreign_exchange
+swing fluctuation volatility exposure
+hedge derivatives hedging
+count recognize recognition
+check testing assessment evaluate
+lost loss impairment impaired
+rent lease rental operating_lease
+buy purchase acquisition
+buyback repurchase treasury_stock
+dividend distribution payout
+tax taxation taxes
+stock equity common_stock
+inventory stockpile inventories finished_goods
+cost expense
+competition competitors competitive
+inflation pricing prices
+insurance coverage insured
+warranty guarantees
+environment emissions pollution
+climate weather environmental
+regulation compliance regulatory
+patent trademark intellectual_property
+merger acquisition combination
+""".strip().splitlines()
+
+
 def search(db, url, question, k=3):
-    hits = rag.search(load(db, url), question, k)
+    words = [w for w in rag.terms(question) if w not in FILLER]
+    if not words or k <= 0:
+        return []
+    original = set(words)
+    extra = set()
+    for group in GROUPS:
+        terms = group.split()
+        if any(w in original or w + 's' in original for w in terms):
+            extra.update(w.replace('_', ' ') for w in terms
+                         if w not in original and w + 's' not in original)
+    chunks = load(db, url)
+    scores = {}
+    with closing(sqlite3.connect(':memory:')) as idx:
+        idx.execute("CREATE VIRTUAL TABLE t USING fts5(body, title, tokenize='porter unicode61')")
+        idx.executemany('INSERT INTO t(rowid,body,title) VALUES(?,?,?)',
+                        [(i, c['text'], c['title']) for i, c in enumerate(chunks)])
+        # Normalize separately so even a rare expansion scores below the best direct match.
+        for terms, weight in ((dict.fromkeys(words), 1), (sorted(extra), 0.9)):
+            if not terms:
+                continue
+            query = ' OR '.join(f'"{w}"' for w in terms)
+            rows = idx.execute('SELECT rowid, -bm25(t,1,0.12) FROM t WHERE t MATCH ?', (query,)).fetchall()
+            peak = max((v for _, v in rows), default=1)
+            for i, value in rows:
+                scores[i] = scores.get(i, 0) + weight * value / peak
+    pairs = set(zip(words, words[1:]))
+    for i in scores:
+        tokens = rag.terms(chunks[i]['text'])
+        if pairs.intersection(zip(tokens, tokens[1:])):
+            scores[i] *= 1.25
+    order = sorted(scores, key=lambda i: (-scores[i], i))
+    hits = [dict(chunks[i], score=round(scores[i], 6)) for i in order[:k]]
     for h in hits:
         h['quote'] = rag.quote(h['text'], question)
         h['link'] = link(url, h['quote'])

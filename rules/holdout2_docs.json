@@ -1,0 +1,50 @@
+[
+  {
+    "company": "RGP",
+    "name": "Resources Connection, Inc.",
+    "filed": "2026-07-24",
+    "form": "10-K",
+    "file": "rgp-20260530.htm",
+    "url": "https://www.sec.gov/Archives/edgar/data/1084765/000108476526000051/rgp-20260530.htm"
+  },
+  {
+    "company": "MNRO",
+    "name": "Monro, Inc.",
+    "filed": "2026-05-27",
+    "form": "10-K",
+    "file": "mnro-20260328x10k.htm",
+    "url": "https://www.sec.gov/Archives/edgar/data/876427/000087642726000007/mnro-20260328x10k.htm"
+  },
+  {
+    "company": "BAH",
+    "name": "Booz Allen Hamilton Holding Corporation",
+    "filed": "2026-05-22",
+    "form": "10-K",
+    "file": "bah-20260331.htm",
+    "url": "https://www.sec.gov/Archives/edgar/data/1443646/000162828026037521/bah-20260331.htm"
+  },
+  {
+    "company": "NVEC",
+    "name": "NVE Corporation",
+    "filed": "2026-05-06",
+    "form": "10-K",
+    "file": "nvec-20260331_10k.htm",
+    "url": "https://www.sec.gov/Archives/edgar/data/724910/000137647426000348/nvec-20260331_10k.htm"
+  },
+  {
+    "company": "DHX",
+    "name": "DHI Group, Inc.",
+    "filed": "2026-02-12",
+    "form": "10-K",
+    "file": "dhx-20251231.htm",
+    "url": "https://www.sec.gov/Archives/edgar/data/1393883/000139388326000041/dhx-20251231.htm"
+  },
+  {
+    "company": "QXL",
+    "name": "Viewbix Inc.",
+    "filed": "2026-03-27",
+    "form": "10-K",
+    "file": "form10-k.htm",
+    "url": "https://www.sec.gov/Archives/edgar/data/797542/000149315226013205/form10-k.htm"
+  }
+]

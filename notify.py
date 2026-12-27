@@ -8,7 +8,11 @@ Only public SEC facts are sent: no prices, no holdings.
 import json
 import os
 from datetime import datetime, timezone
-from urllib.request import Request, urlopen
+import http.client
+import re
+import tempfile
+from contextlib import contextmanager
+import fcntl
 
 import app
 
@@ -34,20 +38,98 @@ def settings():
     return dict(line.split('=', 1) for line in path.read_text().splitlines() if '=' in line)
 
 
-def send(text):
-    env = settings()
-    if not env.get('TELEGRAM_TOKEN') or not env.get('TELEGRAM_CHAT_ID'):
-        (ROOT / 'out').mkdir(exist_ok=True)
-        with open(ROOT / 'out' / 'outbox.txt', 'a') as f:
-            f.write(f'--- {datetime.now(timezone.utc).isoformat(timespec="seconds")} (not sent: no .env)\n{text}\n')
-        return dict(sent=0, reason='no Telegram settings; written to out/outbox.txt')
-    base = os.getenv('TELEGRAM_BASE_URL', 'https://api.telegram.org')
-    body = json.dumps(dict(chat_id=env['TELEGRAM_CHAT_ID'].strip(), text=text, disable_web_page_preview=True))
-    request = Request(f"{base}/bot{env['TELEGRAM_TOKEN'].strip()}/sendMessage", body.encode(),
-                      {'Content-Type': 'application/json'})
+class Conflict(RuntimeError):
+    pass
+
+
+def telegram(token, method, **params):
+    # Direct connections only. Never follow redirects or report the request URL.
+    local = re.fullmatch(r'http://127\.0\.0\.1:([0-9]{1,5})/?', os.getenv('TELEGRAM_BASE_URL', ''))
+    status = 0
     try:
-        with urlopen(request, timeout=15) as response:
-            ok = json.load(response)['ok']
-    except Exception as error:  # the address holds the token, so the error is not passed on
-        raise RuntimeError('Telegram delivery failed: ' + type(error).__name__) from None
-    return dict(sent=int(ok))
+        conn = (http.client.HTTPConnection('127.0.0.1', int(local[1]), timeout=15) if local
+                else http.client.HTTPSConnection('api.telegram.org', timeout=15))
+        conn.set_debuglevel(0)
+        try:
+            conn.request('POST', f'/bot{token}/{method}', json.dumps(params).encode(),
+                         {'Content-Type': 'application/json'})
+            response = conn.getresponse()
+            status = response.status
+            if status == 200:
+                data = json.load(response)
+                if data.get('ok') is True:
+                    return data.get('result')
+        finally:
+            conn.close()
+    except Exception:
+        pass
+    if status == 409:
+        raise Conflict('Telegram conflict')
+    raise RuntimeError('Telegram delivery failed')
+
+
+def atomic_write(path, text):
+    with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, delete=False, encoding='utf-8') as f:
+        os.fchmod(f.fileno(), 0o600)
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(f.name, path)
+
+
+def queue_path():
+    return ROOT / 'data' / 'pending_notices.json'
+
+
+@contextmanager
+def queue():
+    path = queue_path()
+    path.parent.mkdir(exist_ok=True)
+    with path.with_suffix('.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        pending = json.loads(path.read_text()) if path.exists() else []
+        yield path, pending
+
+
+def deliver(env, text):
+    telegram(env['TELEGRAM_TOKEN'].strip(), 'sendMessage', chat_id=env['TELEGRAM_CHAT_ID'].strip(),
+             text=text, disable_web_page_preview=True)
+
+
+def flush():
+    try:
+        env = settings()
+        if not env.get('TELEGRAM_TOKEN') or not env.get('TELEGRAM_CHAT_ID'):
+            return
+        with queue() as (path, pending):
+            while pending:
+                deliver(env, pending[0])
+                pending.pop(0)
+                atomic_write(path, json.dumps(pending))
+    except Exception:
+        return  # Keep the failed item and the rest for the next run.
+
+
+def send(text):
+    with queue() as (path, pending):
+        try:
+            env = settings()
+            configured = bool(env.get('TELEGRAM_TOKEN') and env.get('TELEGRAM_CHAT_ID'))
+            if configured:
+                deliver(env, text)
+        except Exception:
+            if text not in pending:
+                atomic_write(path, json.dumps((pending + [text])[-20:]))
+            raise RuntimeError('Telegram delivery failed') from None
+        if not configured:
+            if text not in pending:
+                atomic_write(path, json.dumps((pending + [text])[-20:]))
+                (ROOT / 'out').mkdir(exist_ok=True)
+                with open(ROOT / 'out' / 'outbox.txt', 'a') as f:
+                    f.write(f'--- {datetime.now(timezone.utc).isoformat(timespec="seconds")} (not sent: no .env)\n{text}\n')
+            return dict(sent=0, reason='no Telegram settings; queued')
+        if text in pending:
+            pending.remove(text)
+            atomic_write(path, json.dumps(pending))
+    flush()
+    return dict(sent=1)

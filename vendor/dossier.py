@@ -3,7 +3,7 @@ from html import escape
 import models, facts, metrics, events, signals, literature, check, sec
 from model import Model
 
-def build(db,ticker,cutoff,source,submissions,mode=None):
+def build(db,ticker,cutoff,source,submissions,mode=None,context=True):
     cik = sec.CONFIG[ticker]
     first,changes = facts.load(db,source,cutoff)
     ms = metrics.compute(first)
@@ -14,7 +14,7 @@ def build(db,ticker,cutoff,source,submissions,mode=None):
     fs = [f for f in first if f['id'] in used]
     for f in fs:
         f['url'] = sec.archive(cik,f['accn'])+f['accn']+'-index.htm'
-    cards = literature.cards(cutoff)
+    cards = literature.cards(cutoff) if context else []
     ss = signals.compute(ms,cards)
     models.gates(ms,scores,ss,first,cutoff,bank)
     es = events.timeline(submissions,cik,cutoff,True)
@@ -62,7 +62,7 @@ def build(db,ticker,cutoff,source,submissions,mode=None):
                             continue
                         clean['level'] = item['level']
                 analysis[group].append(clean)
-    return dict(warning=warning,models=scores,peers=models.peers(ms),ticker=ticker,cutoff=cutoff,facts=fs,restatements=[x for x in changes if x['original'] in used],
+    return dict(warning=warning,models=scores,peers=models.peers(ms) if context else {},ticker=ticker,cutoff=cutoff,facts=fs,restatements=[x for x in changes if x['original'] in used],
                 metrics=ms,signals=ss,events=es,cards=cards,analysis=analysis,rejected=rejected)
 
 def render(d):

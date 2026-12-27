@@ -1,0 +1,93 @@
+{
+  "written": "2026-12-27",
+  "reports": [
+    "RGP",
+    "MNRO",
+    "BAH",
+    "NVEC",
+    "DHX",
+    "QXL"
+  ],
+  "questions": [
+    {
+      "id": "k01",
+      "question": "How much of sales comes from the biggest customers?",
+      "gold": "(?:customer|client|U\\.S\\. government)s? [^.;]{0,65}(?:accounted for|represented|more than|exceeded|comprised)[^.;]{0,28}\\d+(?:\\.\\d+)?%|customers individually accounting for \\d+%|largest customer.{0,60}\\d+%|major customer, constituting approximately \\d+%"
+    },
+    {
+      "id": "k02",
+      "question": "How many people work here?",
+      "gold": "\\b\\d[\\d,]* (?:full.time |regular |total |permanent )?(?:employees|teammates|associates|people)\\b(?! and payroll)"
+    },
+    {
+      "id": "k03",
+      "question": "What do they compete on to win business?",
+      "gold": "compet(?:es?|ition)[^.;]{0,40}(?:based on|based primarily on|on the basis of|with respect to price|in our markets include)"
+    },
+    {
+      "id": "k04",
+      "question": "Who oversees cyber risk?",
+      "gold": "(?:board|committee|chief information security officer)[^.;]{0,135}cyber|cyber[^.;]{0,110}(?:committee|board of directors)"
+    },
+    {
+      "id": "k05",
+      "question": "Which rules could get them fined or in legal trouble?",
+      "gold": "\\b(?:laws|regulations|violations)\\b(?! and regulations, some of which|, some of which)[^.;]{0,85}\\b(?:fines|penalties|civil liability)\\b"
+    },
+    {
+      "id": "k06",
+      "question": "How much cash did operations bring in or use?",
+      "gold": "(?:cash (?:flows? )?(?:provided by|used in|from|\\(used in\\)) operating activities|operating activities (?:provided|used))(?: of (?:continuing|discontinuing|discontinued) operations)?(?: (?:was|were|increased to|of|cash of))? \\$?\\s*\\(?\\d[\\d,]*(?:\\.\\d+)?"
+    },
+    {
+      "id": "k07",
+      "question": "How much can they still borrow on their credit line?",
+      "gold": "\\$[\\d,.]+ (?:million|billion) available (?:under|for future borrowings)|available in an amount up to the lesser of \\$"
+    },
+    {
+      "id": "k08",
+      "question": "How much did they pay out in dividends?",
+      "gold": "dividends paid (?:of \\$|\\(\\d)|payment of cash dividends \\(\\d|\\$[\\d,]+ of cash dividends paid|never (?:declared or )?paid cash dividends|recurring dividends \\(1\\) \\$"
+    },
+    {
+      "id": "k09",
+      "question": "How much stock did they buy back?",
+      "gold": "(?:repurchased|repurchase of (?:common stock|shares)|shares repurchased)(?! of our| upon)[^.;]{0,35}(?:\\d[\\d,]+ shares|\\$[\\d,]+|\\d+,\\d{3})"
+    },
+    {
+      "id": "k10",
+      "question": "What was their actual income tax rate?",
+      "gold": "effective (?:income )?tax rate[^%;]{0,112}\\d+(?:\\.\\d+)?\\s*(?:%|percent)"
+    },
+    {
+      "id": "k11",
+      "question": "What businesses have they bought and for how much?",
+      "gold": "\\$[\\d,.]+ million of cash used for the acquisition of (?-i:[A-Z]\\w+ [A-Z]\\w+)|completed the acquisition of .{1,130}for approximately \\$|acquired 100% of .{0,90}in exchange for consideration.{0,55}\\$|acquired .{1,80}as a wholly-owned.{0,110}\\$"
+    },
+    {
+      "id": "k12",
+      "question": "What pushed operating costs up or down?",
+      "gold": "(?:expenses|costs) (?:also )?(?:increased|decreased|increase|decrease)[^;]{0,95}(?:due to|driven by|attributable to|result of|reflecting)"
+    },
+    {
+      "id": "k13",
+      "question": "What kind of space do they rent for the business?",
+      "gold": "(?:leases?|leased) (?:agreements? for )?(?:corporate |certain retail stores, )?office space|principal executive offices.{0,180}leased|(?:rent|lease)[^.;]{0,65}(?:Tel Aviv|Virginia|Minnesota)"
+    },
+    {
+      "id": "k14",
+      "question": "How do they decide whether goodwill has lost value?",
+      "gold": "^(?=.*impairment)(?:.*?)(?:goodwill[^.;]{0,95}(?:qualitative|discounted cash)|qualitative[^.;]{0,90}goodwill|goodwill impairment[^.;]{0,110}fair value|fair value[^.;]{0,75}carrying (?:amount|value)[^.;]{0,45}goodwill)"
+    },
+    {
+      "id": "k15",
+      "question": "When do they count a sale as revenue?",
+      "gold": "(?:recogniz(?:e|es) (?:\\w+ ){0,3}revenue|revenue(?:s)? (?:is|are) (?:generally )?recognized) (?:when|as |over|at |upon|ratably|using|based)|sales.{0,45}recognized at the time"
+    },
+    {
+      "id": "k16",
+      "question": "How much do they put into employee retirement plans?",
+      "gold": "company contributed \\$.{0,165}(?:401\\(k\\)|savings plan)|(?:employer contributions totaled|company-paid contributions were|matching contribution of up to) (?:approximately )?[$\\d]"
+    }
+  ]
+}

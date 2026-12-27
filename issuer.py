@@ -38,7 +38,17 @@ def places(db, url, company, report):
         if not hit:
             out.append(dict(topic=title, found=False))
             continue
-        sentences = [s for s in re.split(r'(?<=[.!?])\s+', hit['text']) if re.search(needed, s, re.I)]
+        # The section number can end in a period, leaving the heading on sentence one.
+        heading = hit['title'].partition('. ')[2]
+        sentences = []
+        for sentence in re.split(r'(?<=[.!?])\s+', hit['text']):
+            if heading and sentence.lower().startswith(heading.lower() + ' '):
+                sentence = sentence[len(heading):].lstrip()
+            if re.search(needed, sentence, re.I):
+                sentences.append(sentence)
+        if not sentences:
+            out.append(dict(topic=title, found=False))
+            continue
         stems = {w[:5] for w in rag.terms(question)}
         best = max(sentences, key=lambda s: len(stems & {w[:5] for w in rag.terms(s)}))[:300]
         out.append(dict(topic=title, found=True, quote=best, place=hit['place'], id=hit['id'],
@@ -77,7 +87,10 @@ def build(who, cutoff=None, refresh=False):
     card['places'], card['numbers_checked'], card['text_note'] = [], [], None
     if report:
         try:
-            document = sec.get(report['url']).decode('utf-8', 'replace')
+            body = sec.get(report['url'])
+            if body is None:
+                raise RuntimeError('Report missing from cache.')
+            document = body.decode('utf-8', 'replace')
             db = textsearch.connect()
             card['places'] = places(db, report['url'], card['ticker'], report)
             db.close()

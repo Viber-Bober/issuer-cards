@@ -68,6 +68,7 @@ def main():
     differ = [n for n, a, b in zip(NAMES, start, end) if a != b]
     lines += ['', 'Components that change with the convention: ' + (', '.join(differ) or 'none')]
     text = '\n'.join(lines) + '\n'
+    (app.ROOT / 'out').mkdir(exist_ok=True)
     (app.ROOT / 'out' / 'piotroski_check.md').write_text(text)
     print(text)
     return tool['value'], sum(start), sum(end)

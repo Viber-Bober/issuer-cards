@@ -3,13 +3,13 @@ import json
 import os
 import sqlite3
 import tempfile
-import threading
+import io
 import unittest
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from unittest.mock import Mock
 from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
-from urllib.request import Request, urlopen
+
 
 import app
 import sec
@@ -31,6 +31,9 @@ would reduce our liquidity and could harm the business in a material and lasting
 
 class Loader(unittest.TestCase):
     def setUp(self):
+        cache = patch('sec.cache', return_value=app.ROOT / 'tests' / 'absent')
+        cache.start()
+        self.addCleanup(cache.stop)
         sec.blocked.clear()
         self.addCleanup(sec.blocked.clear)
 
@@ -50,7 +53,7 @@ class Loader(unittest.TestCase):
 
     def test_refusal_stops_the_host(self):
         refusal = HTTPError('u', 403, 'no', {}, None)
-        with patch('sec.urlopen', side_effect=refusal) as call:
+        with patch('sec.agent', return_value='test'), patch('sec.urlopen', side_effect=refusal) as call:
             for _ in range(2):
                 with self.assertRaises(RuntimeError):
                     sec.get('https://data.sec.gov/not-saved.json')
@@ -62,7 +65,7 @@ class Cards(unittest.TestCase):
         subs = dict(cik='886158', name='Fixture Co', sic='5700', tickers=['BBBY'],
                     filings=dict(recent=dict(form=[], filingDate=[], items=[], accessionNumber=[],
                                              reportDate=[], primaryDocument=[])))
-        d = cards.build_dossier('0000886158', json.loads(json.dumps(FIXTURE)), subs, cutoff)
+        d = cards.build_dossier('0000886158', json.loads(json.dumps(FIXTURE)), subs, cutoff, context=False)
         return d, cards.make_card(d, subs, cutoff, 0.025)
 
     def test_rules_from_filed_figures(self):
@@ -192,16 +195,15 @@ class Search(unittest.TestCase):
 
 
 class Service(unittest.TestCase):
-    def setUp(self):
-        self.server = HTTPServer(('127.0.0.1', 0), service.Handler)
-        threading.Thread(target=self.server.serve_forever, daemon=True).start()
-        self.addCleanup(self.server.server_close)
-        self.addCleanup(self.server.shutdown)
-        self.base = f'http://127.0.0.1:{self.server.server_port}'
-
     def post(self, path, headers=None, body=b'{}'):
-        with urlopen(Request(self.base + path, body, headers or {}), timeout=5) as r:
-            return json.load(r)
+        handler = Mock(path=path, rfile=io.BytesIO(body))
+        handler.server.server_port = service.PORT
+        handler.headers = {'Host': f'127.0.0.1:{service.PORT}', 'Content-Length': str(len(body)), **(headers or {})}
+        service.Handler.do_POST(handler)
+        code, result = handler.reply.call_args.args
+        if code != 200:
+            raise HTTPError(path, code, '', {}, None)
+        return result
 
     def test_web_pages_are_refused(self):
         with self.assertRaises(HTTPError) as error:
@@ -217,34 +219,26 @@ class Service(unittest.TestCase):
 class Telegram(unittest.TestCase):
     def test_without_settings_nothing_is_sent(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(notify, 'ROOT', Path(tmp)), \
-                patch('notify.urlopen', side_effect=AssertionError('network')):
+                patch('notify.settings', return_value={}), patch('notify.queue_path', return_value=Path(tmp)/'queue'), \
+                patch('notify.telegram', side_effect=AssertionError('network')):
             self.assertEqual(notify.send('x')['sent'], 0)
             self.assertIn('not sent', (Path(tmp) / 'out' / 'outbox.txt').read_text())
 
     def test_message_to_a_local_stand_in(self):
-        seen = []
-
-        class Fake(BaseHTTPRequestHandler):
-            def do_POST(self):
-                seen.append((self.path, json.loads(self.rfile.read(int(self.headers['Content-Length'])))))
-                self.send_response(200)
-                self.end_headers()
-                self.wfile.write(b'{"ok": true}')
-
-            def log_message(self, *a):
-                pass
-        server = HTTPServer(('127.0.0.1', 0), Fake)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        with tempfile.TemporaryDirectory() as tmp, patch.object(notify, 'ROOT', Path(tmp)), \
-                patch.dict(os.environ, {'TELEGRAM_BASE_URL': f'http://127.0.0.1:{server.server_port}'}):
-            (Path(tmp) / '.env').write_text('TELEGRAM_TOKEN=test\nTELEGRAM_CHAT_ID=1\n')
+        with tempfile.TemporaryDirectory() as tmp, patch('notify.queue_path', return_value=Path(tmp)/'queue'), \
+                patch('notify.settings', return_value=dict(TELEGRAM_TOKEN='fake', TELEGRAM_CHAT_ID='1')), \
+                patch('http.client.HTTPConnection') as conn, \
+                patch.dict(os.environ, TELEGRAM_BASE_URL='http://127.0.0.1:123'):
+            response = io.BytesIO(b'{"ok": true}')
+            response.status = 200
+            conn.return_value.getresponse.return_value = response
             text = notify.message(dict(data_date='2026-12-27', built=20, total=20, failed=[], changes=[
                 dict(ticker='AAA', new_report=True, rule_before='S4', rule_now='S3',
                      report=dict(form='10-Q', filed='2026-12-26', url='https://www.sec.gov/x'))]))
             self.assertEqual(notify.send(text)['sent'], 1)
-        server.shutdown()
-        server.server_close()
-        self.assertIn('AAA: new 10-Q', seen[0][1]['text'])
+            request = conn.return_value.request.call_args.args
+            self.assertEqual(request[:2], ('POST', '/botfake/sendMessage'))
+            self.assertIn('AAA: new 10-Q', json.loads(request[2])['text'])
 
 
 class Workflow(unittest.TestCase):

@@ -10,7 +10,7 @@ REFS = {
     'Ohlson O': 'Ohlson (1980), J. of Accounting Research 18(1):109-131. Abstract (cut off on the page): conditional logit model of bankruptcy, data 1970-1976. Accuracy: not checked. https://scispace.com/papers/financial-ratios-and-the-probabilistic-prediction-of-2j7sbz5kua',
     'Zmijewski X': 'Zmijewski (1984), J. of Accounting Research 22:59-82. Content not checked, only the reference. https://synapsesocial.com/papers/W2006680549',
     'Beneish M': 'Beneish (1999), Financial Analysts Journal 55(5):24-36. Abstract: the model identifies about half of manipulators before public discovery; a screen, not proof. https://ideas.repec.org/a/taf/ufajxx/v55y1999i5p24-36.html',
-    'Piotroski F': 'Piotroski (2000), J. of Accounting Research 38 (Supplement). Text: among high book-to-market firms, picking financially strong ones raised mean annual returns by at least 7.5% (1976-1996). About stock returns, not supplier default. https://test2.ivey.uwo.ca/media/3775523/value_investing_the_use_of_historical_financial_statement_information.pdf',
+    'Piotroski F': 'Piotroski (2000), J. of Accounting Research 38 (Supplement). Text: among high book-to-market firms, picking financially strong ones raised mean annual returns by at least 7.5% (1976-1996). About stock returns, not company default. https://test2.ivey.uwo.ca/media/3775523/value_investing_the_use_of_historical_financial_statement_information.pdf',
     'DuPont': 'Soliman (2008), The Accounting Review 83(3):823-853. Abstract: DuPont components add information about future earnings changes (on return on net operating assets, not ROE as here). https://www.sciencegate.app/document/10.2308/accr.2008.83.3.823',
     'Accruals': 'Sloan (1996), The Accounting Review 71(3):289-315. Abstract: earnings persistence depends on the accrual and cash flow parts. Not a default test. https://www.cuhk.edu.hk/acy2/workshop/June2009Wasley/1996TAR).pdf',
     'Operating cash flow': 'Gentry, Newbold, Whitford (1984), Univ. of Illinois BEBR working paper 1023. Against: cash flow from operations components were not significant in predicting failure (33+33 firms, no hold-out). https://www.ideals.illinois.edu/items/29026/bitstreams/97187/data.pdf',
@@ -50,9 +50,9 @@ def firm_result(d):
     if stop:
         result = 'S2: stop. Send to the head of purchasing.'
     elif flags or equity is not None and equity < 0:
-        result = 'S3: risk flag present (' + ', '.join(flags or ['equity below zero']) + '). Send to the buyer.'
+        result = 'S3: risk flag present (' + ', '.join(flags or ['equity below zero']) + '). Needs a closer look.'
     elif not have:
-        result = "NOT DECIDED: none of Z'', Ohlson, Zmijewski could be computed. Send to the buyer."
+        result = "NOT DECIDED: none of Z'', Ohlson, Zmijewski could be computed. Needs a closer look."
     else:
         result = f'S4: no flags found ({len(have)} of 3 failure formulas computed: {", ".join(have)}).'
     return v, result, flags, equity
@@ -67,7 +67,7 @@ def liability_notes(d):
 
 def firm_card(d, name):
     v, result, flags, equity = firm_result(d)
-    lines = [f'SUPPLIER RISK CARD: {name}', f"Data date: {d['cutoff']}. Source: SEC EDGAR. Illustrative rules, not an approval.",
+    lines = [f'ISSUER RISK CARD: {name}', f"Data date: {d['cutoff']}. Source: SEC EDGAR. Illustrative rules, not an approval.",
              '', f'RESULT BY RULES (computed by code): {result}', '']
     notes = liability_notes(d)
     lines += notes + [''] if notes else []

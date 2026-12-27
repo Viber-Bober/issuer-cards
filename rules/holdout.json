@@ -1,0 +1,93 @@
+{
+  "written": "2026-12-27",
+  "reports": [
+    "RPM",
+    "MSM",
+    "PSMT",
+    "FICO",
+    "DTM",
+    "SCCO"
+  ],
+  "questions": [
+    {
+      "id": "h01",
+      "question": "How many people work here?",
+      "gold": "we (?:employed|had) (?:over |approximately )?[\\d,]+ (?:employees|persons|associates)"
+    },
+    {
+      "id": "h02",
+      "question": "What does the company sell or do for customers?",
+      "gold": "manufactures?,? (?:market and sell|and markets)|is a (?:leading .{0,35}distributor|global .{0,45}software leader)|operate (?:its |our )?warehouse clubs?|we provide .{0,60}gas services|major production includes|we operate .{0,55}mines"
+    },
+    {
+      "id": "h03",
+      "question": "How much of sales comes from the biggest customers?",
+      "gold": "(?:customer|client)s?[^.]{0,80}(?:account|represent|exceed|more than)[^.]{0,45}\\d+%|[0-9]+% of (?:our |total |consolidated |net )*(?:sales|revenues?)[^.]{0,60}(?:customer|client)"
+    },
+    {
+      "id": "h04",
+      "question": "What could go wrong if suppliers can't deliver?",
+      "gold": "(?:supplier performance|suppliers (?:to provide|could)|suppliers, (?:the unavailability|which)|supplies of|supplied by producers|supply chain (?!for such software)|shortage)[^.]{0,220}(?:could|may|can)[^.]{0,120}(?:advers|delay|increase|disrupt|impact|harm)"
+    },
+    {
+      "id": "h05",
+      "question": "What damage could a cyberattack do to the business?",
+      "gold": "(?:cyber(?:security|-?attack|-extortion| incident)|security breach|data breach)[^.]{0,220}(?:could|may)[^.]{0,130}(?:loss|damage|adverse|harm|disrupt|liability)"
+    },
+    {
+      "id": "h06",
+      "question": "How much could lawsuits cost the company?",
+      "gold": "settlement of the lawsuits.{0,110}\\$|litigation matter.{0,90}amount.{0,35}accrued|litigation.{0,85}unable to reasonably estim|none of these claims.{0,55}material|range of (?:reasonably possible )?loss.{0,60}(?:\\$|not anticipated)|legal proceedings (?:resulting|incidental).{0,200}material"
+    },
+    {
+      "id": "h07",
+      "question": "How much cash did the business generate from day-to-day operations?",
+      "gold": "cash (?:and cash equivalents from|provided by|flows? from) operating activities(?: totaled| were)?[ \\u200b$]+[\\d,]+"
+    },
+    {
+      "id": "h08",
+      "question": "How much more can it borrow on its credit line?",
+      "gold": "(?:available liquidity under|total availability).{0,50}revolving credit facility.{0,45}\\$|unused balance of \\$[\\d,.]+ million.{0,45}revolving credit|(?:remaining|available|unused) (?:borrowing )?capacity.{0,60}\\$"
+    },
+    {
+      "id": "h09",
+      "question": "When does the company have to pay back its loans or bonds?",
+      "gold": "(?:notes|term loan|bonds|debentures)(?: payable)?(?:,? (?:due|mature[sd]?|maturing)(?: in| on)?) (?:[a-z]+ \\d*,? ?)?20(?:2[6-9]|[3-5]\\d)"
+    },
+    {
+      "id": "h10",
+      "question": "How much did it spend on buildings and equipment?",
+      "gold": "(?:capital expenditures|(?:purchases of|expenditures for) property(?:, plant)? and equipment)(?: of| were)?[ \\u200b$(]+[\\d,]+"
+    },
+    {
+      "id": "h11",
+      "question": "Why did sales go up or down last year?",
+      "gold": "(?<!by-product )(?:sales|revenues?) (?:increased|decreased|grew|declined) (?:by |from )?[$\\d].{0,155}(?:due to|driven|attribut|reflect|because)|increase in net sales was comprised of|sales growth during fiscal .{0,75}driven|net sales in 20\\d\\d .{0,140}(?:driven|due to|attribut)"
+    },
+    {
+      "id": "h12",
+      "question": "How much profit did it make per share after dilution?",
+      "gold": "(?:diluted (?:earnings|income|net income) per (?:common )?share|diluted.{0,10}\\$)\\s*.{0,30}\\d+\\.\\d\\d|net income for fiscal year \\d+ was .{0,45}per diluted share"
+    },
+    {
+      "id": "h13",
+      "question": "How would a change in interest rates affect the company?",
+      "gold": "(?:basis point|1%|one percent).{0,100}interest rates?.{0,130}(?:million|thousand|material)|interest rates?.{0,70}(?:basis point|1%).{0,120}(?:million|thousand|material)|increases in interest rates could increase our interest expense"
+    },
+    {
+      "id": "h14",
+      "question": "How does the company deal with currency swings?",
+      "gold": "foreign currency forward contracts|(?:hedg\\w*|manage|mitigate) [^.]{0,80}(?:foreign exchange|foreign currency)"
+    },
+    {
+      "id": "h15",
+      "question": "When does the company count a sale as revenue?",
+      "gold": "recognizes? revenue (?:when|upon|over time|as each|at the time)|revenues? (?:is|are) (?:generally )?recognized (?:when|upon|over time|as |at the time)"
+    },
+    {
+      "id": "h16",
+      "question": "How does it check whether goodwill has lost value?",
+      "gold": "goodwill(?! \u2014 Impairment Assessment| impairment assessments and)[^.]{0,95}(?:impairment|tested)[^.]{0,100}(?:annual|qualitative|fair value)|(?:qualitative|fair value)[^.]{0,80}goodwill impairment"
+    }
+  ]
+}

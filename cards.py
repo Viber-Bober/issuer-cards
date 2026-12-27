@@ -1,4 +1,6 @@
 """SEC filings -> metrics (vendor/) -> rules S1-S4 (vendor/) -> one card per firm, plus history."""
+from contextlib import closing
+import notify
 import hashlib
 import html
 import json
@@ -43,14 +45,14 @@ def to_cik(who):
     return table[who]
 
 
-def reports(subs):
+def reports(subs, forms=REPORTS):
     """Filings of the annual and quarterly kind, newest first."""
     r = subs['filings']['recent']
     cik = subs['cik']
     for i, form in enumerate(r['form']):
-        if form in REPORTS:
+        if form in forms:
             accn = r['accessionNumber'][i]
-            yield dict(form=form, filed=r['filingDate'][i], period_end=r['reportDate'][i], accn=accn,
+            yield dict(form=form, filed=r['filingDate'][i], period_end=r['reportDate'][i] if form in REPORTS else None, accn=accn,
                        url=sec.archive(cik, accn) + r['primaryDocument'][i])
 
 
@@ -159,14 +161,14 @@ def derived_inputs(d, source):
     return sorted(found)
 
 
-def build_dossier(cik, source, subs, cutoff):
+def build_dossier(cik, source, subs, cutoff, context=True):
     known = [k for k, v in sec.CONFIG.items() if isinstance(v, str) and v.isdigit() and int(v) == int(cik)]
     name = (subs.get('tickers') or known or ['CIK' + str(int(cik))])[0]
     sec.CONFIG[name] = f'{int(cik):010}'
     db = sqlite3.connect(':memory:')
     db.row_factory = sqlite3.Row
     try:
-        return dossier.build(db, name, cutoff, source, subs)
+        return dossier.build(db, name, cutoff, source, subs, context=context)
     finally:
         db.close()
 
@@ -304,6 +306,23 @@ def index(cards, summary):
     (ROOT / 'out' / 'index.html').write_text(page)
 
 
+def backup():
+    """Rotate 14 daily copies of this project's history only."""
+    try:
+        folder = HISTORY.parent / 'backup'
+        folder.mkdir(exist_ok=True)
+        target = folder / f'cards-{date.today().toordinal() % 14:02}.sqlite'
+        with closing(sqlite3.connect(HISTORY.as_uri() + '?mode=ro', uri=True)) as source, \
+                closing(sqlite3.connect(target)) as copy:
+            copy.execute('PRAGMA journal_mode=TRUNCATE')
+            source.backup(copy)
+            return 'ok' if copy.execute('PRAGMA integrity_check').fetchall() == [('ok',)] else 'failed'
+    except sqlite3.Error:
+        return 'failed'
+    except OSError:
+        return 'failed'
+
+
 def daily(refresh=True, cutoff=None):
     cutoff = cutoff or today()
     watch = json.loads((ROOT / 'watchlist.json').read_text())
@@ -322,6 +341,10 @@ def daily(refresh=True, cutoff=None):
         rules[c['rule']] = rules.get(c['rule'], 0) + 1
     summary = dict(data_date=cutoff, total=len(watch), built=len(built), rules=rules,
                    changed=len(changes), changes=changes, failed=failed, requests=dict(sec.stats))
+    summary['backup'] = backup()
+    (ROOT / 'out').mkdir(exist_ok=True)
     index(built, summary)
     (ROOT / 'out' / 'daily.json').write_text(json.dumps(summary, indent=1))
+    if refresh:
+        notify.flush()
     return summary

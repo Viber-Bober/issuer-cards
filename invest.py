@@ -2,6 +2,8 @@
 """Issuer analysis v1. SEC filings -> figures -> rules -> card; search in annual reports; screen; service.
 
   python3 invest.py all                      everything, one command (--offline: saved files only)
+  python3 invest.py digest DTM RPM
+  python3 invest.py analyze DTM
   python3 invest.py daily                    cards for the 20 firms in watchlist.json
   python3 invest.py card 886158 --date 2022-04-20
   python3 invest.py screen                   earnings far above free cash flow: today and on history
@@ -58,13 +60,11 @@ def card_cmd(who, date):
         print('  ' + c['text_note'])
 
 
-def eval_cmd():
+def eval_cmd(dataset='golden'):
     import rag_eval
-    r = rag_eval.run()
-    print(f"search: hit@1 {r['hit_at_1']}/{r['with_a_right_place']}, hit@5 {r['hit_at_5']}/{r['with_a_right_place']} "
-          f"(random {r['random_hit_at_5']:.0%}) -> out/rag_eval.md")
-    for t, why in r['not_measured'].items():
-        print(f'  not measured {t}: {why}')
+    r = quiet(rag_eval.run, dataset)
+    print(f"questions {r['questions']}, matching {r['with_a_right_place']}, "
+          f"hit@1 {r['hit_at_1']}, hit@5 {r['hit_at_5']}, missing reports {len(r['not_measured'])}")
 
 
 # on macOS the Codex CLI ships inside the ChatGPT app and is not on PATH
@@ -108,13 +108,34 @@ def passages(who, question, date, mode=None):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description='Issuer analysis v1 (SEC EDGAR). Not investment advice.')
-    ap.add_argument('command', choices=['all', 'daily', 'card', 'screen', 'search', 'ask', 'eval', 'check-score', 'serve', 'test'])
+    ap.add_argument('command', choices=['digest', 'analyze', 'all', 'daily', 'card', 'screen', 'search', 'ask', 'eval', 'check-score', 'serve', 'test'])
     ap.add_argument('who', nargs='?', help='ticker or CIK')
     ap.add_argument('question', nargs='?')
+    ap.add_argument('extra', nargs='*')
     ap.add_argument('--date', help='use filings up to this day, YYYY-MM-DD')
     ap.add_argument('--llm', choices=['codex', 'files'], default='files')
     ap.add_argument('--offline', action='store_true', help='only files already saved in data/cache')
+    ap.add_argument('--set', dest='dataset', choices=['golden', 'holdout', 'holdout2'], default='golden')
     a = ap.parse_args(argv)
+    if a.extra and a.command != 'digest':
+        ap.error('unexpected arguments')
+    old = sec.CACHE_ONLY
+    sec.CACHE_ONLY = a.offline
+    try:
+        return dispatch(a, ap)
+    finally:
+        sec.CACHE_ONLY = old
+
+
+def dispatch(a, ap):
+    if a.command in ('digest', 'analyze'):
+        import brief
+        firms = [x for x in [a.who, a.question, *a.extra] if x]
+        if not firms or (a.command == 'analyze' and len(firms) != 1):
+            ap.error('give one ticker for analyze or one or more for digest')
+        if a.date:
+            ap.error('these commands use the current date')
+        return brief.run(firms, a.command == 'analyze', a.offline)
     if a.command == 'all':
         failed = 0
         for label, step in (('screen', lambda: screen_cmd(a.offline)), ('cards', lambda: daily_cmd(a.offline)),
@@ -131,7 +152,7 @@ def main(argv=None):
     elif a.command == 'screen':
         screen_cmd(a.offline)
     elif a.command == 'eval':
-        eval_cmd()
+        eval_cmd(a.dataset)
     elif a.command in ('card', 'search', 'ask'):
         if not a.who:
             ap.error('give a ticker or CIK')
@@ -143,8 +164,8 @@ def main(argv=None):
             passages(a.who, a.question, a.date, a.llm if a.command == 'ask' else None)
     elif a.command == 'check-score':
         import piotroski_check
-        quiet(piotroski_check.main)
-        print((app.ROOT / 'out' / 'piotroski_check.md').read_text())
+        value, start, end = quiet(piotroski_check.main)
+        print(f'Piotroski F {value}, beginning assets {start}, year-end assets {end} -> out/piotroski_check.md')
     elif a.command == 'serve':
         import service
         service.serve()

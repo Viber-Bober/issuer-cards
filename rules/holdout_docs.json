@@ -1,0 +1,50 @@
+[
+  {
+    "company": "RPM",
+    "name": "RPM",
+    "filed": "2026-07-22",
+    "form": "10-K",
+    "file": "rpm-20260531.htm",
+    "url": "https://www.sec.gov/Archives/edgar/data/110621/000119312526312142/rpm-20260531.htm"
+  },
+  {
+    "company": "MSM",
+    "name": "MSM",
+    "filed": "2026-10-22",
+    "form": "10-K",
+    "file": "msm-20260829.htm",
+    "url": "https://www.sec.gov/Archives/edgar/data/1003078/000100307826000110/msm-20260829.htm"
+  },
+  {
+    "company": "PSMT",
+    "name": "PSMT",
+    "filed": "2026-10-26",
+    "form": "10-K",
+    "file": "psmt-20260831.htm",
+    "url": "https://www.sec.gov/Archives/edgar/data/1041803/000104180326000039/psmt-20260831.htm"
+  },
+  {
+    "company": "FICO",
+    "name": "FICO",
+    "filed": "2026-11-06",
+    "form": "10-K",
+    "file": "fico-20260930.htm",
+    "url": "https://www.sec.gov/Archives/edgar/data/814547/000081454726000042/fico-20260930.htm"
+  },
+  {
+    "company": "DTM",
+    "name": "DTM",
+    "filed": "2026-02-19",
+    "form": "10-K",
+    "file": "dtm-20251231.htm",
+    "url": "https://www.sec.gov/Archives/edgar/data/1842022/000184202226000003/dtm-20251231.htm"
+  },
+  {
+    "company": "SCCO",
+    "name": "SCCO",
+    "filed": "2026-02-27",
+    "form": "10-K",
+    "file": "scco-20251231x10k.htm",
+    "url": "https://www.sec.gov/Archives/edgar/data/1001838/000110465926021492/scco-20251231x10k.htm"
+  }
+]

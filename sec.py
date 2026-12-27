@@ -45,6 +45,7 @@ def _wait():
         _last[0] = time.monotonic()
 
 
+CACHE_ONLY = False
 blocked = set()
 
 
@@ -59,6 +60,8 @@ def get(url, offline=False, refresh=False):
     www.sec.gov (filing documents, ticker list) refuses clients that do not name a contact, so without
     one this loader does not even ask it.
     """
+    if CACHE_ONLY:
+        offline, refresh = True, False
     parts = urlsplit(url)
     if parts.scheme != 'https' or parts.netloc not in HOSTS:
         raise ValueError('only https://data.sec.gov and https://www.sec.gov are allowed: ' + url)
