@@ -8,7 +8,7 @@ import sqlite3
 import time
 from datetime import date, timedelta
 
-import app  # noqa: F401  (puts vendor/ on the path)
+import app  # puts vendor/ on the path
 import sec
 import dossier
 import models
@@ -27,7 +27,7 @@ REPORTS = ('10-K', '10-Q')
 
 
 def today():
-    return date.today().isoformat()
+    return app.now().date().isoformat()
 
 
 def tickers():

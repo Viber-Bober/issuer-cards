@@ -212,7 +212,7 @@ class Service(unittest.TestCase):
 
     def test_daily_route(self):
         summary = dict(data_date='d', total=20, built=20, changed=0, failed=[], changes=[])
-        with patch('cards.daily', return_value=summary), patch('service.log'):
+        with patch('cards.daily', return_value=summary), patch('service.log'), patch('bot.copilot'):   # no network
             self.assertEqual(self.post('/daily')['built'], 20)
 
 

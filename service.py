@@ -29,6 +29,12 @@ def daily(body):
     log(dict(step='daily', built=s['built'], total=s['total'], changed=s['changed'], failed=len(s['failed'])))
     if not s['built']:
         raise RuntimeError('no card was built')
+    try:
+        import bot
+        bot.copilot()
+        log(dict(step='copilot', written=True))
+    except Exception as failure:                          # the cards are already built
+        log(dict(step='copilot', failed=type(failure).__name__))
     return s
 
 

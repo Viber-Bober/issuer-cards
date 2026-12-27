@@ -4,6 +4,12 @@
   python3 invest.py all                      everything, one command (--offline: saved files only)
   python3 invest.py digest DTM RPM
   python3 invest.py analyze DTM
+  python3 invest.py watch [DTM RPM]          SEC + Fed and ECB feeds -> hypotheses, journal, urgent notice
+  python3 invest.py journal                  every hypothesis recorded so far
+  python3 invest.py bot --env FILE           Telegram assistant and the daily summary (--send: summary once)
+  python3 invest.py day [--env FILE]         the daily chain once: cards, watch, summary, picture, file
+  python3 invest.py add AAPL                 virtual list; also: remove AAPL
+  python3 invest.py copilot [--out PATH]     data/copilot/portfolio.md for an assistant that reads files
   python3 invest.py daily                    cards for the 20 firms in watchlist.json
   python3 invest.py card 886158 --date 2022-04-20
   python3 invest.py screen                   earnings far above free cash flow: today and on history
@@ -108,16 +114,20 @@ def passages(who, question, date, mode=None):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description='Issuer analysis v1 (SEC EDGAR). Not investment advice.')
-    ap.add_argument('command', choices=['digest', 'analyze', 'all', 'daily', 'card', 'screen', 'search', 'ask', 'eval', 'check-score', 'serve', 'test'])
+    ap.add_argument('command', choices=['digest', 'analyze', 'watch', 'journal', 'bot', 'day', 'add', 'remove', 'copilot', 'all', 'daily', 'card', 'screen', 'search', 'ask', 'eval', 'check-score', 'serve', 'test'])
     ap.add_argument('who', nargs='?', help='ticker or CIK')
     ap.add_argument('question', nargs='?')
     ap.add_argument('extra', nargs='*')
     ap.add_argument('--date', help='use filings up to this day, YYYY-MM-DD')
     ap.add_argument('--llm', choices=['codex', 'files'], default='files')
+    ap.add_argument('--env', help='bot, watch: file with TELEGRAM_TOKEN and TELEGRAM_CHAT_ID')
+    ap.add_argument('--send', nargs='?', const='', metavar='TICKER', help='bot: send the summary once (and this card), then stop')
+    ap.add_argument('--at', default='08:00', help='bot: time of the daily summary, HH:MM; "" switches it off')
+    ap.add_argument('--out', help='bot, copilot: one more copy of portfolio.md, a file or a folder')
     ap.add_argument('--offline', action='store_true', help='only files already saved in data/cache')
     ap.add_argument('--set', dest='dataset', choices=['golden', 'holdout', 'holdout2'], default='golden')
-    a = ap.parse_args(argv)
-    if a.extra and a.command != 'digest':
+    a = ap.parse_intermixed_args(argv)
+    if a.extra and a.command not in ('digest', 'watch'):
         ap.error('unexpected arguments')
     old = sec.CACHE_ONLY
     sec.CACHE_ONLY = a.offline
@@ -136,6 +146,50 @@ def dispatch(a, ap):
         if a.date:
             ap.error('these commands use the current date')
         return brief.run(firms, a.command == 'analyze', a.offline)
+    if a.command in ('add', 'remove', 'copilot'):
+        import bot
+        if a.env:
+            bot.contact_from(a.env)
+        try:
+            if a.command == 'copilot':
+                print('Записано: ' + ', '.join(map(str, bot.copilot(a.out))))
+            elif not a.who:
+                ap.error('give a ticker')
+            else:
+                print(bot.change_portfolio(a.who.upper(), a.command == 'add'))
+        except (RuntimeError, OSError) as error:
+            sys.exit(f'Не получилось: {error}')
+        return
+    if a.command == 'day':
+        import bot
+        if a.out:
+            os.environ['COPILOT_OUT'] = a.out
+        if a.env:                                         # with settings: the same result goes to Telegram
+            sys.exit(bot.push(bot.prepare(a.env)))
+        text, picture = bot.daily_summary()
+        print(text)
+        print(f'Картинка: {picture}' if picture else 'Картинка не построена: не найден Google Chrome.')
+        return
+    if a.command == 'bot':
+        import bot
+        if a.out:
+            os.environ['COPILOT_OUT'] = a.out
+        env = bot.prepare(a.env)
+        try:
+            sys.exit(bot.push(env, a.send) if a.send is not None else bot.serve(env, at=a.at))
+        except KeyboardInterrupt:
+            print('\nБот остановлен.')
+            return
+    if a.command in ('watch', 'journal'):
+        import hypotheses
+        if a.env and a.command == 'watch':
+            import bot
+            bot.prepare(a.env)
+        if a.date:
+            ap.error('these commands use the current date')
+        if a.command == 'journal':
+            sys.exit(hypotheses.show())
+        sys.exit(hypotheses.run([x for x in [a.who, a.question, *a.extra] if x], a.offline))
     if a.command == 'all':
         failed = 0
         for label, step in (('screen', lambda: screen_cmd(a.offline)), ('cards', lambda: daily_cmd(a.offline)),

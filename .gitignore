@@ -8,3 +8,4 @@ sec_contact.txt
 __pycache__/
 .local/
 .DS_Store
+xcrun_db

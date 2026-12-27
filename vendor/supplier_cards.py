@@ -48,7 +48,7 @@ def firm_result(d):
     have = [n for n in ("Altman Z''", 'Ohlson O', 'Zmijewski X') if v[n][0] is not None]
     flags = [n for n in have if (float(v[n][0]) < 1.1 if n == "Altman Z''" else models[n]['p'] >= .5)]
     if stop:
-        result = 'S2: stop. Send to the head of purchasing.'
+        result = 'S2: stop. Open that 8-K filing before anything else.'
     elif flags or equity is not None and equity < 0:
         result = 'S3: risk flag present (' + ', '.join(flags or ['equity below zero']) + '). Needs a closer look.'
     elif not have:

@@ -13,6 +13,7 @@ import re
 import tempfile
 from contextlib import contextmanager
 import fcntl
+from pathlib import Path
 
 import app
 
@@ -32,7 +33,7 @@ def message(summary):
 
 
 def settings():
-    path = ROOT / '.env'
+    path = Path(os.environ.get('NOTIFY_ENV') or ROOT / '.env')
     if not path.exists():
         return {}
     return dict(line.split('=', 1) for line in path.read_text().splitlines() if '=' in line)
@@ -42,7 +43,7 @@ class Conflict(RuntimeError):
     pass
 
 
-def telegram(token, method, **params):
+def telegram(token, method, raw=None, **params):
     # Direct connections only. Never follow redirects or report the request URL.
     local = re.fullmatch(r'http://127\.0\.0\.1:([0-9]{1,5})/?', os.getenv('TELEGRAM_BASE_URL', ''))
     status = 0
@@ -51,8 +52,8 @@ def telegram(token, method, **params):
                 else http.client.HTTPSConnection('api.telegram.org', timeout=15))
         conn.set_debuglevel(0)
         try:
-            conn.request('POST', f'/bot{token}/{method}', json.dumps(params).encode(),
-                         {'Content-Type': 'application/json'})
+            body, kind = raw or (json.dumps(params).encode(), 'application/json')
+            conn.request('POST', f'/bot{token}/{method}', body, {'Content-Type': kind})
             response = conn.getresponse()
             status = response.status
             if status == 200:
@@ -91,9 +92,36 @@ def queue():
         yield path, pending
 
 
+SEC_LINK = re.compile(r'\[([^\]\n]{1,80})\]\((https://www\.sec\.gov/[^\s()]+)\)')
+
+
+def named_links(text):
+    """'[name](SEC address)' -> (text with the name only, Telegram entities that make the name a link).
+    Only SEC addresses, so no other text can hide where a link goes. Offsets count UTF-16 units."""
+    units = lambda s: len(s.encode('utf-16-le')) // 2
+    out, links, last = '', [], 0
+    for found in SEC_LINK.finditer(text):
+        out += text[last:found.start()]
+        links.append(dict(type='text_link', offset=units(out), length=units(found[1]), url=found[2]))
+        out, last = out + found[1], found.end()
+    return out + text[last:], links
+
+
 def deliver(env, text):
+    text, links = named_links(text)
     telegram(env['TELEGRAM_TOKEN'].strip(), 'sendMessage', chat_id=env['TELEGRAM_CHAT_ID'].strip(),
-             text=text, disable_web_page_preview=True)
+             text=text, disable_web_page_preview=True, **(dict(entities=links) if links else {}))
+
+
+def photo(env, path, caption=''):
+    """One PNG to the same chat."""
+    mark = 'x' + os.urandom(12).hex()
+    body = b''
+    for name, value in (('chat_id', env['TELEGRAM_CHAT_ID'].strip()), ('caption', caption)):
+        body += f'--{mark}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode()
+    body += (f'--{mark}\r\nContent-Disposition: form-data; name="photo"; filename="summary.png"\r\n'
+             'Content-Type: image/png\r\n\r\n').encode() + Path(path).read_bytes() + f'\r\n--{mark}--\r\n'.encode()
+    telegram(env['TELEGRAM_TOKEN'].strip(), 'sendPhoto', raw=(body, f'multipart/form-data; boundary={mark}'))
 
 
 def flush():
