@@ -183,7 +183,8 @@ def short_date(day):
 
 
 def move_words(move):
-    """'акция за месяц подорожала на 12%, весь рынок за то же время +2%'"""
+    """A Russian phrase such as 'акция за месяц подорожала на 12%, весь рынок за то же время +2%'
+    (the share rose 12% in a month, the whole market +2% over the same time)."""
     x, market = move['move'], move['market']
     if abs(x) >= 0.4:           # the free data may miss a share split
         return 'цена акции изменилась очень резко: проверь, не было ли дробления акций'

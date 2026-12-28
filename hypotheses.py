@@ -1,7 +1,7 @@
 """Core v1: SEC filings + Federal Reserve and ECB press feeds -> hypotheses -> journal -> urgent notice.
 
 Rules only, no language model. A hypothesis = statement, link, deadline, what would refute it.
-Advice is one of three words: следить / проверить / ничего.
+Advice is one of three words (written in Russian): watch, check or nothing.
 
 Feed terms, read 27.12.2026 (headlines are reproduced unchanged, the source is named):
   Federal Reserve Board: public domain, may be copied, cite the Board. https://www.federalreserve.gov/disclaimer.htm

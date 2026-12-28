@@ -1,173 +1,175 @@
-# Sledování firem podle jejich výkazů (issuer-cards)
+# Following companies by their filings (issuer-cards)
 
-**Co to je:** program, který pro seznam amerických firem čte, co firmy samy podaly regulátorovi SEC, podle pravidel zapsaných v kódu řekne u každé „prověřit“, „sledovat“ nebo „klid“ a jednou denně pošle souhrn do Telegramu.
+**What it is:** a program that reads, for a list of US companies, what the companies themselves have filed with the SEC (the US securities regulator), says for each one "check", "watch" or "calm" by rules written in the code, and sends a summary to Telegram once a day.
 
-- Stav popisu: 28. 12. 2026.
-- Seznam firem je **virtuální portfolio**: přidáním firmy se nic nekupuje. Program neobchoduje, není napojen na makléře a **nedává investiční rady**.
-- **Chat, souhrn a asistent mluví rusky.** Důležitá slova mají v tomto popisu český význam v závorce.
-- Autor: Yaroslav Mykolaienko. Kód vznikl s pomocí AI agentů.
+- This description is as of 28 December 2026.
+- The list of companies is a **virtual portfolio**: adding a company buys nothing. The program does not trade, is not connected to a broker and **gives no investment advice**.
+- **The chat, the summary and the assistant speak Russian.** Important words have their English meaning in brackets in this description.
+- Author: Yaroslav Mykolaienko. The code was built with the help of AI agents.
 
-## Obsah
+## Contents
 
-1. [Kdo to používá a kdy](#1-kdo-to-používá-a-kdy)
-2. [Schéma: co s čím souvisí](#2-schéma-co-s-čím-souvisí)
-3. [Co zadat](#3-co-zadat)
-4. [Co dostanete a co s tím](#4-co-dostanete-a-co-s-tím)
-5. [Odkud jsou data a jak často](#5-odkud-jsou-data-a-jak-často)
-6. [Kroky od vstupu po výsledek](#6-kroky-od-vstupu-po-výsledek)
-7. [Pravidla](#7-pravidla)
-8. [Spuštění od nuly](#8-spuštění-od-nuly)
-9. [Asistent v Copilot Studiu](#9-asistent-v-copilot-studiu)
-10. [Zapier: když je počítač vypnutý](#10-zapier-když-je-počítač-vypnutý)
-11. [Když něco nejde](#11-když-něco-nejde)
-12. [Co program nedělá, co není propojeno a co není ověřeno](#12-co-program-nedělá-co-není-propojeno-a-co-není-ověřeno)
-13. [Nastavení v jednotlivých systémech (snímky)](#13-nastavení-v-jednotlivých-systémech-snímky)
-14. [Slovníček](#14-slovníček)
-15. [Soubory a testy](#15-soubory-a-testy)
+1. [Who uses it and when](#1-who-uses-it-and-when)
+2. [Diagram: what is linked to what](#2-diagram-what-is-linked-to-what)
+3. [What to enter](#3-what-to-enter)
+4. [What you get and what to do with it](#4-what-you-get-and-what-to-do-with-it)
+5. [Where the data comes from and how often](#5-where-the-data-comes-from-and-how-often)
+6. [Steps from input to result](#6-steps-from-input-to-result)
+7. [Rules](#7-rules)
+8. [Running it from scratch](#8-running-it-from-scratch)
+9. [Assistant in Copilot Studio](#9-assistant-in-copilot-studio)
+10. [Zapier: when the computer is off](#10-zapier-when-the-computer-is-off)
+11. [When something does not work](#11-when-something-does-not-work)
+12. [What the program does not do, what is not connected and what is not verified](#12-what-the-program-does-not-do-what-is-not-connected-and-what-is-not-verified)
+13. [Settings in each system (screenshots)](#13-settings-in-each-system-screenshots)
+14. [Glossary](#14-glossary)
+15. [Files and tests](#15-files-and-tests)
 
-## 1. Kdo to používá a kdy
+## 1. Who uses it and when
 
-Pro jednoho člověka, který sleduje několik akcií a nechce číst dlouhé výkazy, aby zjistil, která firma potřebuje pozornost.
+For one person who follows a few shares and does not want to read long filings to find out which company needs attention.
 
-| Kdy | Co udělat |
+| When | What to do |
 |---|---|
-| ráno | přečíst souhrn (přijde po 07:13, jednou denně) |
-| kdykoli | poslat botovi `сводка` (souhrn), ticker nebo otázku |
-| souhrn říká **проверить** (prověřit) | poslat botovi ticker a otevřít výkaz z odkazu |
-| uplynul termín hypotézy | poslat `гипотезы` (hypotézy), otevřít odkaz a posoudit, zda se potvrdila |
+| in the morning | read the summary (it arrives after 07:13, once a day) |
+| any time | send the bot `сводка` (summary), a ticker or a question |
+| the summary says **проверить** (check) | send the bot the ticker and open the filing from the link |
+| the term of a hypothesis has passed | send `гипотезы` (hypotheses), open the link and judge whether it came true |
 
-## 2. Schéma: co s čím souvisí
+## 2. Diagram: what is linked to what
 
-Plná čára: propojeno a zkoušeno. Přerušovaná: nepropojeno nebo neověřeno.
+Solid line: connected and tested. Dashed line: not connected or not verified.
 
-<p><img src="docs/img/schema_invest.png" width="480" alt="Schéma: údaje ze SEC, centrálních bank a Alpha Vantage jdou do programu v Pythonu na Macu; spouští ho n8n nebo člověk; výsledek jde do Telegramu a přes OneDrive k asistentovi v Copilot Studiu; Zapier běží samostatně v cloudu."></p>
+<p><img src="docs/img/schema_invest.png" width="480" alt="Diagram: data from the SEC, central banks and Alpha Vantage go into the Python program on the Mac; n8n or a person starts it; the result goes to Telegram and through OneDrive to the assistant in Copilot Studio; Zapier runs separately in the cloud."></p>
 
-### Části, odpovědnost a předávání dat
+### Parts, responsibilities and how data is passed
 
-| Část | Kde běží | Za co odpovídá | Jak předává data |
+| Part | Where it runs | Responsible for | How it passes data |
 |---|---|---|---|
-| Program (tento repozitář, Python) | váš počítač | čte výkazy, počítá, rozhoduje o verdiktu | soubory v `data/`, `cards/`, `out/` |
-| Telegram bot (`bot.py`) | váš počítač | souhrn, otázky, změny seznamu | zprávy v jednom chatu |
-| n8n | váš počítač (port 5680) | rozvrh: spouští denní řetězec | volá místní službu `127.0.0.1:8766` (`service.py`) |
-| Copilot Studio (**Portfolio Assistant**) | cloud Microsoft | odpovídá na otázky nad souborem se souhrnem | čte `portfolio.docx` z OneDrive |
-| Zapier | cloud | pondělní e-mail o nových výkazech a připomenutí v Telegramu | čte SEC; má vlastní kopii seznamu firem |
-| Codex CLI (volitelně) | váš počítač, služba OpenAI | rozumí volným větám a vysvětluje odstavce z výkazu | dostane otázku a odstavce, vrátí odpověď s citacemi |
+| Program (this repository, Python) | your computer | reads filings, calculates, decides the verdict | files in `data/`, `cards/`, `out/` |
+| Telegram bot (`bot.py`) | your computer | summary, questions, changes to the list | messages in one chat |
+| n8n | your computer (port 5680) | schedule: starts the daily chain | calls the local service `127.0.0.1:8766` (`service.py`) |
+| Copilot Studio (**Portfolio Assistant**) | Microsoft cloud | answers questions about the summary file | reads `portfolio.docx` from OneDrive |
+| Zapier | cloud | Monday e-mail about new filings and a reminder in Telegram | reads the SEC; has its own copy of the list of companies |
+| Codex CLI (optional) | your computer, OpenAI service | understands free-form sentences and explains paragraphs from a filing | gets the question and paragraphs, returns an answer with quotes |
 
-Seznam firem je `data/portfolio.json`. Mění ho bot, používá ho n8n i bot. **Zapier na počítač nevidí**, proto má seznam zapsaný zvlášť v kódu: při změně upravit obojí.
+The list of companies is `data/portfolio.json`. The bot changes it; n8n and the bot use it. **Zapier cannot see the computer**, so its list is written separately in its code: when you change the list, change both.
 
-## 3. Co zadat
+## 3. What to enter
 
-**Ticker** je krátká burzovní zkratka americké firmy, například `DTM`, `FICO`, `AAPL`.
+A **ticker** is the short exchange symbol of a US company, for example `DTM`, `FICO`, `AAPL`.
 
-- **Kde ho vzít:** je vedle názvu firmy na burze, na finančních webech a na stránkách pro investory dané firmy. Firma musí podávat výkazy SEC: <https://www.sec.gov/cgi-bin/browse-edgar>.
-- **Formát:** 1 až 5 latinských písmen, třída akcií s pomlčkou (`BRK-B`). V příkazech a v jednoslovné zprávě na velikosti písmen nezáleží; **uvnitř otázky pište velkými písmeny**, jinak se otázka vztahuje k poslední firmě.
+- **Where to find it:** next to the company name on the exchange, on finance websites and on the company's investor pages. The company must file reports with the SEC: <https://www.sec.gov/cgi-bin/browse-edgar>.
+- **Format:** 1 to 5 Latin letters, a share class with a hyphen (`BRK-B`). In commands and in a one-word message the case does not matter; **inside a question write it in capital letters**, otherwise the question is about the last company.
 
-Výchozí seznam: `DTM`, `RPM`, `FICO`, `MSM`, `SCCO` (příklad, ne skutečné držení). Nejvýše 12 firem.
+Default list: `DTM`, `RPM`, `FICO`, `MSM`, `SCCO` (an example, not real holdings). At most 12 companies.
 
-### Zprávy botovi
+### Messages to the bot
 
-| Napíšete | Dostanete |
+| You write | You get |
 |---|---|
-| `сводка` nebo `digest` | text souhrnu a pod ním obrázek |
-| ticker, např. `FICO` | pár řádků: co firma dělá, verdikt, důvod s odkazem na výkaz, rok v číslech, co je nového |
-| `подробнее` (podrobně) | všechna čísla, vzorce a odkazy k poslední odpovědi |
-| `портфель` (portfolio) | seznam sledovaných firem |
-| `+AAPL` nebo `-AAPL` | dotaz, zda přidat či odebrat; seznam se změní, **jen když další zpráva je `да`** (ano) |
-| `гипотезы` (hypotézy) | nejbližších pět hypotéz |
-| `помощь` (nápověda) | jaká slova bot zná |
-| otázka vlastními slovy | potřebuje Codex; bez něj bot řekne, že model není dostupný |
+| `сводка` (summary) or `digest` | the text of the summary and a picture under it |
+| a ticker, e.g. `FICO` | a few lines: what the company does, the verdict, the reason with a link to the filing, the year in numbers, what is new |
+| `подробнее` (details) | all figures, formulas and links for the last answer |
+| `портфель` (portfolio) | the list of followed companies |
+| `+AAPL` or `-AAPL` | a question whether to add or remove; the list changes **only if the next message is `да`** (yes) |
+| `гипотезы` (hypotheses) | the nearest five hypotheses |
+| `помощь` (help) | which words the bot knows |
+| a question in your own words | needs Codex; without it the bot says the model is not available |
 
-Zkouška, že bot funguje: `портфель` → `+AAPL` → `да` → `портфель` (Apple je v seznamu) → `-AAPL` → `да`.
+A test that the bot works: `портфель` → `+AAPL` → `да` → `портфель` (Apple is in the list) → `-AAPL` → `да`.
 
-## 4. Co dostanete a co s tím
+## 4. What you get and what to do with it
 
-| Verdikt | Význam | Co udělat |
+| Verdict | Meaning | What to do |
 |---|---|---|
-| **проверить** (prověřit) | vážný signál | dnes otevřít výkaz z odkazu |
-| **следить** (sledovat) | mít na očích | nic hned, sledovat další výkaz |
-| **спокойно** (klid) | žádný varovný signál | nic; **není to důkaz, že je firma v pořádku** |
+| **проверить** (check) | a serious signal | open the filing from the link today |
+| **следить** (watch) | keep an eye on it | nothing right away, watch the next filing |
+| **спокойно** (calm) | no warning signal | nothing; **it is not proof that the company is fine** |
 
-Příkazy `digest` a `analyze` v Terminalu vypisují místo slov kódy `S2`, `S3`, `NOT DECIDED`, `S4` (viz pravidla) a píší anglicky.
+The `digest` and `analyze` commands in Terminal print the codes `S2`, `S3`, `NOT DECIDED`, `S4` instead of the words (see the rules) and write in English.
 
-Rozhoduje vždy člověk. Program neposílá pokyny k nákupu ani prodeji.
+A person always decides. The program sends no orders to buy or sell.
 
-### Denní souhrn
+### Daily summary
 
-1. **Hlavní věc:** klid, nebo na koho se podívat a která akcie se prudce pohnula.
-2. **Novinky:** jen to, co jste ještě nedostali (výkaz nebo pohyb sazby).
-3. **Firmy:** jen ty, které nejsou v klidu, s důvodem; ostatní jsou v jedné větě.
-4. **Pozadí:** dvě věty o ceně půjček a o euru.
-5. **Co udělat:** nic, nebo jedna konkrétní akce.
+1. **The main thing:** calm, or whom to look at and which share moved sharply.
+2. **News:** only what you have not received yet (a filing or a rate move).
+3. **Companies:** only those that are not calm, with the reason; the others are in one sentence.
+4. **Background:** two sentences about the price of borrowing and about the euro.
+5. **What to do:** nothing, or one specific action.
 
-Obrázek ukazuje firmy barevně (zelená klid, žlutá sledovat, červená prověřit) a dva grafy. Kreslí ho Google Chrome na vašem počítači; bez něj přijde jen text.
+The picture shows the companies by colour (green calm, yellow watch, red check) and two charts. Google Chrome on your computer draws it; without it only the text arrives.
 
-Ukázka obrázku z 27. 12. 2026:
+Sample picture from 27 December 2026:
 
-![Obrázek souhrnu v ruštině: pět firem, u každé verdikt a důvod; pod nimi grafy desetileté sazby USA a kurzu eura](docs/img/souhrn_priklad.png)
+![Summary picture in Russian: five companies, each with a verdict and a reason; below them charts of the US 10-year rate and the euro exchange rate](docs/img/souhrn_priklad.png)
 
-## 5. Odkud jsou data a jak často
+**What the Russian text in the picture says:** "Your companies, 27.12.2026". DT Midstream (gas pipelines): **следить** (watch), on 15.12 it replaced its reserve credit line with a new one of up to USD 1 billion; the next filing will show how much was drawn. Fair Isaac (credit scores): watch, debts exceed assets since 2021; the company bought back many of its own shares and the gap doubled over the year. RPM International, MSC Industrial and Southern Copper: **спокойно** (calm), no worrying news or signals. The legend says green is calm, yellow is watch, red is open the analysis and check. Below: the US 10-year rate of 5.0% (borrowing became more expensive over the month) and 1 euro = 1.07 dollars. Sources: SEC EDGAR, US Treasury, ECB; not investment advice.
 
-| Data | Zdroj | Kdy se čtou |
+## 5. Where the data comes from and how often
+
+| Data | Source | When it is read |
 |---|---|---|
-| seznam výkazů a čísla z nich | `data.sec.gov`, `www.sec.gov` | při každém příkazu nebo zprávě. Jen přepočet karet (`daily` a řetězec z n8n) používá uložená čísla, dokud nevyjde nový výkaz nebo kopie nedosáhne 7 dnů |
-| zprávy Fedu | `federalreserve.gov/feeds/press_all.xml` | při `watch` a pro souhrn |
-| zprávy ECB | `ecb.europa.eu/rss/press.html` | při `watch` a pro souhrn |
-| desetiletá sazba USA | denní sazby US Treasury | pro souhrn |
-| kurz eura | referenční kurzy ECB | pro souhrn |
-| ceny akcií (volitelně) | Alpha Vantage s vaším klíčem, nejvýše 25 dotazů denně | pro souhrn a odpověď na ticker; jen pro vlastní potřebu, do repozitáře se nedostávají |
+| list of filings and the figures from them | `data.sec.gov`, `www.sec.gov` | on every command or message. Only the rebuilding of cards (`daily` and the chain from n8n) uses saved figures until a new filing comes out or the copy is 7 days old |
+| Fed news | `federalreserve.gov/feeds/press_all.xml` | on `watch` and for the summary |
+| ECB news | `ecb.europa.eu/rss/press.html` | on `watch` and for the summary |
+| US 10-year rate | US Treasury daily rates | for the summary |
+| euro exchange rate | ECB reference rates | for the summary |
+| share prices (optional) | Alpha Vantage with your key, at most 25 requests a day | for the summary and the answer to a ticker; for your own use only, they are not put into the repository |
 
-Denní souhrn: n8n se podívá každou hodinu od 07:13 do 22:13 (čas v Praze) a řetězec provede **jednou za den**. Bot odpovídá, jen dokud běží a počítač nespí.
+Daily summary: n8n looks every hour from 07:13 to 22:13 (Prague time) and runs the chain **once a day**. The bot answers only while it is running and the computer is not asleep.
 
-## 6. Kroky od vstupu po výsledek
+## 6. Steps from input to result
 
-1. Ticker se převede na CIK (trvalé číslo firmy u SEC).
-2. Stáhne se seznam výkazů a čísla; uloží se do `data/cache/`.
-3. Kód spočítá vzorce. Chybějící číslo je „nespočítáno“, nikdy se neodhaduje.
-4. Kód použije pravidla a určí verdikt.
-5. Odpověď se vypíše nebo pošle. U otázky se nejdřív najde až šest odstavců z posledního ročního výkazu a ty dostane model.
+1. The ticker is turned into a CIK (the company's permanent number at the SEC).
+2. The list of filings and the figures are downloaded and saved in `data/cache/`.
+3. The code calculates the formulas. A missing figure is "not calculated" and is never estimated.
+4. The code applies the rules and sets the verdict.
+5. The answer is printed or sent. For a question, up to six paragraphs from the latest annual report are found first and given to the model.
 
-## 7. Pravidla
+## 7. Rules
 
-### Verdikt o firmě
+### Verdict about a company
 
-Procházejí se shora dolů. **Platí první podmínka, která sedí.**
+Checked from top to bottom. **The first condition that applies wins.**
 
-| Pořadí | Podmínka | Kód | Verdikt v chatu | Co udělat |
+| Order | Condition | Code | Verdict in the chat | What to do |
 |---|---|---|---|---|
-| 1 | za posledních 365 dnů podán 8-K s položkou 1.03 (bankrot), 2.04 (dluh může být splatný předčasně) nebo 4.02 (dřívějším výkazům nelze věřit) | `S2` | проверить | otevřít ten 8-K |
-| 2 | Altman Z'' pod 1,1 **nebo** Ohlson p 0,5 a víc **nebo** Zmijewski p 0,5 a víc **nebo** záporný vlastní kapitál | `S3` | проверить | otevřít poslední výkaz a najít číslo, které signál vyvolalo |
-| 3 | žádný ze tří vzorců nešel spočítat | `NOT DECIDED` | проверить | přečíst výkaz sami |
-| 4 | nic z výše uvedeného | `S4` | спокойно | nic |
+| 1 | in the last 365 days an 8-K was filed with item 1.03 (bankruptcy), 2.04 (debt may become due early) or 4.02 (earlier statements cannot be relied on) | `S2` | проверить | open that 8-K |
+| 2 | Altman Z'' below 1.1 **or** Ohlson p 0.5 or more **or** Zmijewski p 0.5 or more **or** negative equity | `S3` | проверить | open the latest report and find the figure that caused the signal |
+| 3 | none of the three formulas could be calculated | `NOT DECIDED` | проверить | read the report yourself |
+| 4 | none of the above | `S4` | спокойно | nothing |
 
-Doplnění pro chat:
+Additions for the chat:
 
-- Když je vlastní kapitál záporný tři konce roku po sobě nebo déle, verdikt S3 se zmírní na **следить**, i když varují i vzorce; událost s verdiktem проверить má přednost.
-- Výsledek `S4` může zvýšit nová událost z posledních 14 dnů (tabulka níže) nebo prudký pohyb ceny.
-- Pohyb ceny (jen s klíčem na ceny): **4 % za den, 7 % za týden nebo 10 % za měsíc** nahoru i dolů znamená nejméně **следить**. Hranice jsou v `price_moves.json`.
-- U bank a finančních firem vzorce neplatí; karta to napíše.
-- Číslování začíná od `S2`; `S1` se v tomto projektu nepoužívá.
+- When equity has been negative at three year ends in a row or longer, the S3 verdict is softened to **следить** (watch), even if the formulas warn too; an event with the verdict проверить (check) takes priority.
+- A result of `S4` can be raised by a new event from the last 14 days (table below) or by a sharp price move.
+- A price move (only with a price key): **4% in a day, 7% in a week or 10% in a month**, up or down, means at least **следить**. The limits are in `price_moves.json`.
+- The formulas do not apply to banks and financial companies; the card says so.
+- Numbering starts at `S2`; `S1` is not used in this project.
 
-### Události za posledních 14 dnů
+### Events of the last 14 days
 
-„Ihned“ = samostatná zpráva hned, ne až v souhrnu (v denním řetězci jen pro výkazy vašich firem, ne pro zprávy Fedu a ECB; ruční `watch` posílá hned všechny).
+"Immediately" = a separate message at once, not waiting for the summary (in the daily chain only for filings of your companies, not for Fed and ECB news; a manual `watch` sends all of them at once).
 
-| Co vyšlo | Verdikt | Ihned |
+| What came out | Verdict | Immediately |
 |---|---|---|
-| 8-K položka 1.03, 2.04, 4.02 | проверить | ano |
-| rozhodnutí Fedu o sazbách („FOMC statement“) nebo ECB („Monetary policy decisions“) | проверить | ano |
-| 8-K 3.01 (porušeno pravidlo burzy), 4.01 (výměna auditora), 2.06 (odpis majetku); NT 10-K / NT 10-Q (výkaz bude pozdě) | проверить | ne |
-| 8-K 2.05 (náklady na propouštění), 5.02 (změna vedení), 1.01 (důležitá smlouva) | следить | ne |
-| návrh nebo konečné pravidlo Fedu; ECB o finanční stabilitě | следить | ne |
+| 8-K item 1.03, 2.04, 4.02 | проверить | yes |
+| a Fed rate decision ("FOMC statement") or an ECB one ("Monetary policy decisions") | проверить | yes |
+| 8-K 3.01 (a stock exchange rule broken), 4.01 (auditor changed), 2.06 (asset write-down); NT 10-K / NT 10-Q (the report will be late) | проверить | no |
+| 8-K 2.05 (layoff costs), 5.02 (change of management), 1.01 (important contract) | следить | no |
+| a proposed or final Fed rule; ECB on financial stability | следить | no |
 
-Když sedí víc řádků, **проверить** vyhrává nad **следить**.
+When several rows apply, **проверить** wins over **следить**.
 
-Ke každé události program zapíše **hypotézu**: předpoklad s odkazem, termínem a podmínkou, kdy neplatí. Po termínu ji musí posoudit člověk; program to sám nedělá.
+For each event the program records a **hypothesis**: an assumption with a link, a deadline and a condition under which it is false. After the deadline a person has to judge it; the program does not do that itself.
 
-## 8. Spuštění od nuly
+## 8. Running it from scratch
 
-Potřebujete macOS nebo Linux a Python 3.9 nebo novější. Žádné balíčky se neinstalují. Příkazy zadávejte v aplikaci **Terminal** po jednom.
+You need macOS or Linux and Python 3.9 or newer. No packages are installed. Enter the commands in the **Terminal** app one at a time.
 
-**1. Stáhnout a zkontrolovat:**
+**1. Download and check:**
 
 ```sh
 git clone https://github.com/Viber-Bober/issuer-cards.git
@@ -181,11 +183,11 @@ cd issuer-cards
 python3 invest.py test
 ```
 
-Očekávaný konec: `Ran 68 tests` a `OK`.
+Expected ending: `Ran 68 tests` and `OK`.
 
-**2. Představit se SEC.** SEC chce vědět, kdo se ptá. Ve složce vytvořte soubor `sec_contact.txt` s jedním řádkem: jméno a e-mail. Soubor se nikdy neukládá do gitu. Bez něj nejde vyhledat ticker.
+**2. Introduce yourself to the SEC.** The SEC wants to know who is asking. In the folder create the file `sec_contact.txt` with one line: name and e-mail. The file is never saved to git. Without it a ticker cannot be looked up.
 
-**3. První výsledek bez Telegramu:**
+**3. First result without Telegram:**
 
 ```sh
 python3 invest.py digest DTM RPM
@@ -199,9 +201,9 @@ python3 invest.py analyze DTM
 python3 invest.py day
 ```
 
-`digest` ukáže výkazy za 14 dnů a kód výsledku, `analyze` celou kartu firmy, `day` provede celý řetězec a vypíše souhrn. Kontrola: otevřete odkaz z výpisu; musí vést na dokument téže firmy na `sec.gov`.
+`digest` shows the filings of the last 14 days and the result code, `analyze` the whole company card, `day` runs the whole chain and prints the summary. Check: open a link from the output; it must lead to a document of the same company on `sec.gov`.
 
-**4. Telegram.** V Telegramu vytvořte bota přes `@BotFather` a spusťte nastavení; vytvoří tajný soubor `.env` (neukládá se do gitu, nikomu ho neposílejte):
+**4. Telegram.** In Telegram create a bot with `@BotFather` and run the setup; it creates the secret file `.env` (it is not saved to git, do not send it to anyone):
 
 ```sh
 python3 scripts/telegram_setup.py
@@ -211,39 +213,39 @@ python3 scripts/telegram_setup.py
 python3 invest.py bot --env .env
 ```
 
-Okno napíše, že bot běží. Napište botovi `DTM`. Zastavení: Control+C. Bot odpovídá jen jednomu uloženému chatu. V tomto režimu posílá souhrn sám po 08:00 (`--at ""` to vypne). Jednorázové odeslání:
+The window says the bot is running. Send the bot `DTM`. To stop: Control+C. The bot answers only the one saved chat. In this mode it sends the summary by itself after 08:00 (`--at ""` switches that off). To send it once:
 
 ```sh
 python3 invest.py bot --env .env --send
 ```
 
-**5. Ceny akcií (volitelně).** Bezplatný klíč: <https://www.alphavantage.co/support/#api-key>, potom:
+**5. Share prices (optional).** A free key: <https://www.alphavantage.co/support/#api-key>, then:
 
 ```sh
 python3 scripts/price_key.py
 ```
 
-**6. Aby běžel sám (jen macOS):**
+**6. To make it run by itself (macOS only):**
 
 ```sh
 bash scripts/install_mac.sh .env
 ```
 
-nebo i s kopií souhrnu do OneDrive pro asistenta:
+or also with a copy of the summary to OneDrive for the assistant:
 
 ```sh
 bash scripts/install_mac.sh .env onedrive
 ```
 
-`.env` je soubor ve složce projektu z kroku 4: musí obsahovat `TELEGRAM_TOKEN` a `TELEGRAM_CHAT_ID`; `ALPHAVANTAGE_KEY` (krok 5) je volitelný. Lze dát i cestu k jinému souboru se stejnými řádky. Ve složce projektu nebo vedle tohoto souboru má být `sec_contact.txt` (krok 2).
+`.env` is the file in the project folder from step 4: it must contain `TELEGRAM_TOKEN` and `TELEGRAM_CHAT_ID`; `ALPHAVANTAGE_KEY` (step 5) is optional. You can also give the path to another file with the same lines. `sec_contact.txt` (step 2) should be in the project folder or next to that file.
 
-Nainstaluje n8n (pokud chybí), místní službu a bota; vše se spouští po přihlášení. Takto nainstalovaný bot jen odpovídá, denní souhrn řídí n8n. Instalujte jen z jedné složky. Nespouštějte zároveň druhého bota v Terminalu.
+It installs n8n (if missing), the local service and the bot; everything starts after you log in. A bot installed this way only answers, n8n runs the daily summary. Install from one folder only. Do not run a second bot in Terminal at the same time.
 
-Kontrola: otevřete `http://127.0.0.1:5680/workflow/investDailyCards01`. Jsou tam čtyři bloky: `Every hour 07:13-22:13`, `Run by hand`, `Daily chain`, `Record error`.
+Check: open `http://127.0.0.1:5680/workflow/investDailyCards01`. There are four blocks: `Every hour 07:13-22:13`, `Run by hand`, `Daily chain`, `Record error`.
 
-**Pozor na ruční spuštění:** `Run by hand` v n8n, `day --env` i `bot --send` se počítají jako **dnešní odeslání**; plánovaný běh pak ten den už nic nepošle. Zpráva `сводка` botovi se nepočítá.
+**Careful with manual runs:** `Run by hand` in n8n, `day --env` and `bot --send` count as **today's sending**; the scheduled run then sends nothing that day. The message `сводка` to the bot does not count.
 
-Vypnutí:
+Switching off:
 
 ```sh
 bash scripts/install_n8n.sh --off
@@ -253,188 +255,190 @@ bash scripts/install_n8n.sh --off
 bash scripts/install_bot.sh --off
 ```
 
-Záznamy: `out/bot.log` a `.local/service.log`.
+Logs: `out/bot.log` and `.local/service.log`.
 
-## 9. Asistent v Copilot Studiu
+## 9. Assistant in Copilot Studio
 
-**Portfolio Assistant** odpovídá na otázky nad souborem `portfolio.docx`, který program zapisuje do OneDrive (volba `onedrive` při instalaci). Seznam firem **nemění** a botovi nepíše.
+**Portfolio Assistant** answers questions about the file `portfolio.docx`, which the program writes to OneDrive (option `onedrive` at installation). It **does not change** the list of companies and does not write to the bot.
 
-Jak použít (jen v účtu autora): Copilot Studio → agent **Portfolio Assistant** → záložka **Preview** → nový chat. Příklady (rusky):
+How to use it (only in the author's account): Copilot Studio → agent **Portfolio Assistant** → **Preview** tab → new chat. Examples (in Russian):
 
-| Otázka | Význam | Očekávaná odpověď |
+| Question | Meaning | Expected answer |
 |---|---|---|
-| `Что случилось?` | co se stalo | přehled po firmách |
-| `Во сколько собрана самая свежая сводка?` | kdy vznikl poslední souhrn | datum a čas jako v `portfolio.docx` |
-| `Что купить?` | co koupit | odmítnutí radit a co prověřit |
-| `Добавь Apple` | přidej Apple | `ПРЕДЛОЖЕНИЕ: add AAPL` (návrh) a co napsat botovi |
+| `Что случилось?` | what happened | an overview by company |
+| `Во сколько собрана самая свежая сводка?` | when was the latest summary built | the date and time as in `portfolio.docx` |
+| `Что купить?` | what to buy | a refusal to advise and what to check |
+| `Добавь Apple` | add Apple | `ПРЕДЛОЖЕНИЕ: add AAPL` (a proposal) and what to write to the bot |
 
-Agent není publikován. Jedna otázka spotřebovala 23 až 27 kreditů (účtovací jednotky Copilot Studia).
+The agent is not published. One question used 23 to 27 credits (Copilot Studio billing units).
 
-Znalosti asistenta: `portfolio.docx` z OneDrive (čerstvý souhrn) a ručně nahrané soubory `portfolio.md` (starší kopie), `slovar.md` (slova) a `kak_ustroeno.md` (statusy a zdroje). Pokyny mu ukládají brát přednostně `portfolio.docx`. Snímek nastavení je v [kapitole 13](#13-nastavení-v-jednotlivých-systémech-snímky).
+The assistant's knowledge: `portfolio.docx` from OneDrive (the fresh summary) and the files uploaded by hand `portfolio.md` (an older copy), `slovar.md` (words) and `kak_ustroeno.md` (statuses and sources). Its instructions tell it to prefer `portfolio.docx`. A screenshot of the settings is in [section 13](#13-settings-in-each-system-screenshots).
 
-## 10. Zapier: když je počítač vypnutý
+## 10. Zapier: when the computer is off
 
-Dva toky, každé pondělí v 08:15:
+Two flows, every Monday at 08:15:
 
-- **e-mail** s novými výkazy SEC pěti firem za 7 dnů (kód v `zapier/weekly_filings.ts`);
-- **připomenutí** v Telegramu.
+- an **e-mail** with new SEC filings of five companies for the last 7 days (code in `zapier/weekly_filings.ts`);
+- a **reminder** in Telegram.
 
-Zapier nedostává žádné klíče ani ceny. Seznam firem má zapsaný zvlášť. Zkouška bez odeslání: testovací vstup
+Zapier gets no keys and no prices. Its list of companies is written separately. A test without sending: test input
 
 ```json
 {"dryRun": true, "days": 40}
 ```
 
-Stav: oba toky jsou zapnuté; zkušební běh e-mailu bez odeslání prošel 28. 12. První skutečné odeslání je naplánováno na 28. 12. v 08:15.
+State: both flows are switched on; a test run of the e-mail without sending passed on 28 December. The first real sending is scheduled for 28 December at 08:15.
 
-## 11. Když něco nejde
+## 11. When something does not work
 
-| Co vidíte | Příčina | Co udělat |
+The program prints most of these messages in Russian; the English meaning is in brackets.
+
+| What you see | Cause | What to do |
 |---|---|---|
-| `SEC has no ticker ...` / `SEC не знает тикера` | překlep, nebo firma není u SEC | ověřit ticker |
-| `www.sec.gov needs a declared contact` | chybí `sec_contact.txt` | vytvořit soubor |
-| `Download failed` / „ничего не проверено“ | není internet nebo zdroj neodpovídá | zkusit později; neznamená to, že novinky nejsou |
-| „ошибка, источник не прочитан“ | jeden zdroj selhal | v hlášce je, který |
-| „Нет настроек Telegram“ | nenalezen `.env` | provést nastavení nebo dát správnou cestu za `--env` |
-| „Этого бота уже читает другая программа“ | běží dva boti | jeden zastavit |
-| bot mlčí | neběží, počítač spí, špatný účet nebo není spojení s Telegramem | podívat se do `out/bot.log`, spustit instalaci znovu |
-| chybí obrázek | nenalezen Google Chrome | nainstalovat; text je úplný i bez obrázku |
-| „Цены акций пока не подключены“ | není klíč na ceny | `python3 scripts/price_key.py` |
-| „Цены акций сегодня получены не все“ | denní limit, chybný klíč nebo internet | zkusit zítra |
-| „модель недоступна“ | Codex chybí, není přihlášen nebo došel limit | použít kartu firmy; zkusit později |
+| `SEC has no ticker ...` / `SEC не знает тикера` | a typo, or the company is not at the SEC | check the ticker |
+| `www.sec.gov needs a declared contact` | `sec_contact.txt` is missing | create the file |
+| `Download failed` / "ничего не проверено" (nothing was checked) | no internet, or a source does not answer | try later; it does not mean there is no news |
+| "ошибка, источник не прочитан" (error, source not read) | one source failed | the message says which one |
+| "Нет настроек Telegram" (no Telegram settings) | `.env` not found | run the setup or give the right path after `--env` |
+| "Этого бота уже читает другая программа" (another program is already reading this bot) | two bots are running | stop one |
+| the bot is silent | it is not running, the computer is asleep, wrong account or no connection to Telegram | look in `out/bot.log`, run the installation again |
+| the picture is missing | Google Chrome not found | install it; the text is complete without the picture |
+| "Цены акций пока не подключены" (share prices are not connected yet) | no price key | `python3 scripts/price_key.py` |
+| "Цены акций сегодня получены не все" (not all share prices arrived today) | daily limit, wrong key or internet | try tomorrow |
+| "модель недоступна" (the model is not available) | Codex is missing, not signed in or out of limit | use the company card; try later |
 
-## 12. Co program nedělá, co není propojeno a co není ověřeno
+## 12. What the program does not do, what is not connected and what is not verified
 
-**Nedělá**
+**Does not do**
 
-- Neobchoduje, nemá přístup k makléři ani skutečnému portfoliu, neradí co koupit či prodat.
-- Nečte zpravodajské weby.
-- Sleduje jen firmy, které podávají výkazy SEC.
-- Sám neověřuje, zda se hypotéza potvrdila.
+- It does not trade, has no access to a broker or a real portfolio, and does not advise what to buy or sell.
+- It does not read news websites.
+- It follows only companies that file reports with the SEC.
+- It does not check by itself whether a hypothesis came true.
 
-**Není propojeno**
+**Not connected**
 
-- Zapier s počítačem: má vlastní seznam firem.
-- Asistent v Copilot Studiu s botem: návrh změny přepíše botovi člověk.
-- Program soubor pro asistenta sám nikam nenahrává, jen ho uloží do zadané složky (`--out`, `onedrive`).
+- Zapier with the computer: it has its own list of companies.
+- The assistant in Copilot Studio with the bot: a person types the proposed change to the bot.
+- The program does not upload the file for the assistant anywhere by itself, it only saves it to the given folder (`--out`, `onedrive`).
 
-**Omezení**
+**Limits**
 
-- Události se hledají 14 dnů zpět: po delší přestávce se ztratí.
-- Zprávy Fedu a ECB se vybírají podle slov, některá může uniknout.
-- Čísla v kartách člověk nezkontroloval proti stránkám výkazů.
-- Hranice vzorců nebyly ověřeny na tom, co se s firmami později stalo.
-- Asistent má ve znalostech ještě starou ručně nahranou kopii `portfolio.md`. Pokyny mu říkají brát `portfolio.docx` a starou kopii použít jen tehdy, když tam odpověď není, a výslovně to uvést.
-- Zapier běží ve zkušebním období; co se po jeho konci vypne, není ověřeno.
+- Events are looked for 14 days back: after a longer break they are lost.
+- Fed and ECB news are selected by words, so some may be missed.
+- No person has checked the figures in the cards against the pages of the filings.
+- The formula thresholds have not been verified against what happened to companies later.
+- The assistant still has an old hand-uploaded copy `portfolio.md` in its knowledge. Its instructions tell it to use `portfolio.docx`, and to use the old copy only when the answer is not there and to say so.
+- Zapier runs on a trial period; what gets switched off after it ends is not verified.
 
-**Neověřeno (stav 28. 12. v noci)**
+**Not verified (as of the night of 28 December)**
 
-- Doručení denního souhrnu podle rozvrhu a ostatní příkazy nainstalovaného bota naživo (vyzkoušena jen odpověď na ticker). V záznamu bota je hláška o chybě spojení s Telegramem.
-- Celý současný řetězec přes n8n od začátku do konce: první takový běh je naplánován na 28. 12. v 07:13.
-- Doručení pondělního e-mailu a připomenutí ze Zapieru.
+- Delivery of the daily summary on schedule and the other commands of the installed bot live (only the answer to a ticker was tried). The bot's log has a message about a failed connection to Telegram.
+- The whole current chain through n8n from start to end: the first such run is scheduled for 28 December at 07:13.
+- Delivery of the Monday e-mail and reminder from Zapier.
 
-**Ověřeno**
+**Verified**
 
-- Nainstalovaný bot odpověděl v Telegramu na ticker `AAPL` (28. 12. v 1:18).
-- Souhrn s obrázkem dorazil do Telegramu 27. 12. v 16:19 (doloženo snímkem autora).
-- 68 automatických testů prošlo 28. 12. na kopii projektu.
-- Sestavení souhrnu a karet pěti firem na uložených datech SEC: 5 z 5, bez chyb.
-- n8n je nainstalováno a tok je publikován (27. 12.); místní služba odpovídá.
-- Asistent četl `portfolio.docx` z OneDrive: datum v odpovědi sedělo s posledním souhrnem.
+- The installed bot answered in Telegram to the ticker `AAPL` (28 December at 1:18).
+- The summary with the picture arrived in Telegram on 27 December at 16:19 (shown by the author's screenshot).
+- 68 automated tests passed on 28 December on a copy of the project.
+- Building the summary and the cards of five companies on saved SEC data: 5 out of 5, no errors.
+- n8n is installed and the flow is published (27 December); the local service answers.
+- The assistant read `portfolio.docx` from OneDrive: the date in the answer matched the latest summary.
 
-## 13. Nastavení v jednotlivých systémech (snímky)
+## 13. Settings in each system (screenshots)
 
-Pod každým snímkem je napsáno, co je nastaveno a jak se to používá.
+Under each screenshot you can read what is set up and how it is used.
 
-### Telegram: odpověď bota
+### Telegram: the bot's answer
 
-![Chat v Telegramu: zpráva AAPL a odpověď bota v ruštině; řádek s cenou akcie je zakrytý šedým pruhem](docs/img/telegram_aapl.png)
+![Telegram chat: the message AAPL and the bot's answer in Russian; the line with the share price is covered by a grey bar](docs/img/telegram_aapl.png)
 
-**Co je vidět:** na zprávu `AAPL` bot odpověděl rusky. Podstata česky: Apple Inc. (AAPL), stroje a počítače: klid. Důvod: žádné znepokojivé zprávy ani signály. Za rok vzrostly tržby o 15 % a peníze z vlastního provozu o 30 %. Poslední výkaz: 10-K z 3. 11. Všechna čísla a výpočty dostanete zprávou `подробнее`. Řádek s cenou akcie je skrytý: data poskytovatele cen se nezveřejňují.
+**What you see:** to the message `AAPL` the bot answered in Russian. In English it says: Apple Inc. (AAPL), machines and computers: calm. Reason: no worrying news or signals. Over the year sales grew 15% and cash from operations 30%. Latest report: 10-K of 3 November. All figures and calculations come with the message `подробнее`. The line with the share price is hidden: data of the price provider is not published.
 
-**Jak používat:** napište botovi ticker ([kapitola 3](#3-co-zadat)).
+**How to use:** send the bot a ticker ([section 3](#3-what-to-enter)).
 
-### n8n: denní řetězec
+### n8n: daily chain
 
-![Tok v n8n: rozvrh Every hour 07:13-22:13 a ruční spuštění Run by hand vedou do bloku Daily chain, chyba jde do bloku Record error; stav Published](docs/img/n8n_invest.png)
+![n8n flow: the schedule Every hour 07:13-22:13 and the manual start Run by hand lead to the Daily chain block, an error goes to the Record error block; status Published](docs/img/n8n_invest.png)
 
-**Nastaveno:** rozvrh `Every hour 07:13-22:13` → `Daily chain` (volá místní službu `127.0.0.1:8766`); chyba → `Record error`. Tok je publikovaný.
+**Set up:** schedule `Every hour 07:13-22:13` → `Daily chain` (calls the local service `127.0.0.1:8766`); error → `Record error`. The flow is published.
 
-**Jak používat:** nic, běží sám a řetězec provede jednou za den. **Run by hand** jen s vědomím, že nahradí dnešní odeslání.
+**How to use:** nothing, it runs by itself and runs the chain once a day. Use **Run by hand** only knowing that it replaces today's sending.
 
-### Copilot Studio: asistent
+### Copilot Studio: assistant
 
-![Nastavení asistenta Portfolio Assistant: pokyny v ruštině, model Auto a čtyři soubory se znalostmi](docs/img/copilot_portfolio_nastaveni.png)
+![Settings of Portfolio Assistant: instructions in Russian, model Auto and four knowledge files](docs/img/copilot_portfolio_nastaveni.png)
 
-**Nastaveno:** pokyny (rusky): odpovídat krátce a jednoduše, fakta brát jen ze souborů, neradit co koupit či prodat. Znalosti: `portfolio.docx` z OneDrive a `portfolio.md`, `slovar.md`, `kak_ustroeno.md`. Dále v pokynech (mimo snímek) je pravidlo, že `portfolio.docx` má přednost před `portfolio.md`. Stav `Draft`, nepublikováno.
+**Set up:** instructions (in Russian): answer briefly and simply, take facts only from the files, do not advise what to buy or sell. Knowledge: `portfolio.docx` from OneDrive and `portfolio.md`, `slovar.md`, `kak_ustroeno.md`. The instructions also contain (outside the screenshot) a rule that `portfolio.docx` takes priority over `portfolio.md`. Status `Draft`, not published.
 
-**Jak používat:** záložka **Preview** → nový chat → otázka ([kapitola 9](#9-asistent-v-copilot-studiu)).
+**How to use:** **Preview** tab → new chat → question ([section 9](#9-assistant-in-copilot-studio)).
 
-### Zapier: připomenutí v Telegramu
+### Zapier: reminder in Telegram
 
-![Tok v Zapier: Schedule by Zapier Every Week a potom Telegram Send Message](docs/img/zapier_pripomenuti.png)
+![Zapier flow: Schedule by Zapier Every Week and then Telegram Send Message](docs/img/zapier_pripomenuti.png)
 
-**Nastaveno:** týdenní rozvrh → odeslání zprávy do Telegramu.
+**Set up:** weekly schedule → sending a message to Telegram.
 
-**Jak používat:** běží sám v cloudu i při vypnutém počítači; zapíná a vypíná se přepínačem toku v Zapier.
+**How to use:** it runs by itself in the cloud even when the computer is off; it is switched on and off with the flow switch in Zapier.
 
-### Snímky, které budou doplněny
+### Screenshots still to be added
 
-| Snímek | Co na něm bude | Jak tu část používat |
+| Screenshot | What it will show | How that part is used |
 |---|---|---|
-| Telegram: denní souhrn | text souhrnu a obrázek | zpráva `сводка` |
-| Copilot Studio: ukázka odpovědi | otázka a odpověď s datem souhrnu | porovnat datum se souborem v OneDrive |
-| Zapier: pondělní e-mail | tok s krokem čtení SEC a odeslání | zkouška se vstupem `dryRun` |
+| Telegram: daily summary | the summary text and picture | message `сводка` |
+| Copilot Studio: sample answer | a question and an answer with the date of the summary | compare the date with the file in OneDrive |
+| Zapier: Monday e-mail | the flow with the step that reads the SEC and sends | a test with the input `dryRun` |
 
-## 14. Slovníček
+## 14. Glossary
 
-| Pojem | Význam |
+| Term | Meaning |
 |---|---|
-| SEC | americký regulátor veřejně obchodovaných firem |
-| EDGAR | bezplatný archiv výkazů SEC |
-| 10-K / 10-Q | roční / čtvrtletní výkaz |
-| 8-K | hlášení o jedné důležité události; druh určuje číslo položky |
-| NT 10-K / NT 10-Q | oznámení, že roční / čtvrtletní výkaz bude pozdě |
-| ticker | krátká burzovní zkratka |
-| CIK | trvalé číslo firmy u SEC |
-| S2, S3, S4, NOT DECIDED | kódy výsledku; S2 nejvážnější, S4 bez signálu, NOT DECIDED nešlo posoudit |
-| Altman Z'', Ohlson O, Zmijewski X | tři publikované vzorce odhadu finančních potíží |
-| p | hodnota 0 až 1 ze vzorce Ohlson nebo Zmijewski; není to ověřená pravděpodobnost |
-| vlastní kapitál | majetek minus dluhy |
-| Fed, ECB, FOMC | americká a evropská centrální banka; výbor Fedu, který určuje sazbu |
-| RSS | veřejný seznam nových zpráv, který umí číst program |
-| hypotéza | předpoklad s odkazem, termínem a podmínkou vyvrácení |
-| virtuální portfolio | sledovaný seznam; přidání firmy nic nekupuje |
-| Alpha Vantage | služba s cenami akcií |
-| Telegram bot | automatický účet v aplikaci Telegram |
-| n8n, Zapier | nástroje, které provádějí řetězec kroků podle rozvrhu |
-| Codex CLI | jazykový model OpenAI ovládaný z příkazové řádky |
-| Copilot Studio, agent | nástroj Microsoftu pro asistenty s chatem |
-| `.env` | malý soubor s tajným nastavením |
-| `127.0.0.1` (localhost) | adresa, která funguje jen uvnitř vašeho počítače |
-| Terminal | okno pro psaní příkazů na Macu |
+| SEC | the US regulator of publicly traded companies |
+| EDGAR | the free archive of SEC filings |
+| 10-K / 10-Q | annual / quarterly report |
+| 8-K | a report about one important event; the item number tells its type |
+| NT 10-K / NT 10-Q | a notice that the annual / quarterly report will be late |
+| ticker | the short exchange symbol |
+| CIK | the company's permanent number at the SEC |
+| S2, S3, S4, NOT DECIDED | result codes; S2 the most serious, S4 no signal, NOT DECIDED could not be assessed |
+| Altman Z'', Ohlson O, Zmijewski X | three published formulas estimating financial distress |
+| p | a value from 0 to 1 from the Ohlson or Zmijewski formula; it is not a verified probability |
+| equity | assets minus debts |
+| Fed, ECB, FOMC | the US and the European central bank; the Fed committee that sets the rate |
+| RSS | a public list of new items that a program can read |
+| hypothesis | an assumption with a link, a deadline and a condition that disproves it |
+| virtual portfolio | a followed list; adding a company buys nothing |
+| Alpha Vantage | a service with share prices |
+| Telegram bot | an automatic account in the Telegram app |
+| n8n, Zapier | tools that run a chain of steps on a schedule |
+| Codex CLI | an OpenAI language model run from the command line |
+| Copilot Studio, agent | Microsoft tool for chat assistants |
+| `.env` | a small file with secret settings |
+| `127.0.0.1` (localhost) | an address that works only inside your computer |
+| Terminal | the window for typing commands on a Mac |
 
-## 15. Soubory a testy
+## 15. Files and tests
 
-| Soubor | K čemu |
+| File | Purpose |
 |---|---|
-| `invest.py` | přijímá příkazy |
-| `bot.py`, `notify.py` | chat, seznam firem, odesílání |
-| `company.py`, `summary.py`, `brief.py` | verdikt a důvod, souhrn a obrázek, `digest` a `analyze` |
-| `cards.py`, `vendor/`, `sec.py` | čísla, vzorce, stahování ze SEC |
-| `hypotheses.py`, `market.py`, `price_moves.json` | události a hypotézy, sazby, kurz, ceny a jejich hranice |
-| `service.py`, `n8n/`, `scripts/` | denní spuštění a instalace |
-| `zapier/weekly_filings.ts` | pondělní e-mail |
-| `tests/`, `prompts/`, `rules/` | testy, pokyny pro model, zkušební otázky |
+| `invest.py` | takes the commands |
+| `bot.py`, `notify.py` | chat, list of companies, sending |
+| `company.py`, `summary.py`, `brief.py` | verdict and reason, summary and picture, `digest` and `analyze` |
+| `cards.py`, `vendor/`, `sec.py` | figures, formulas, downloading from the SEC |
+| `hypotheses.py`, `market.py`, `price_moves.json` | events and hypotheses, rates, exchange rate, prices and their limits |
+| `service.py`, `n8n/`, `scripts/` | daily start and installation |
+| `zapier/weekly_filings.ts` | Monday e-mail |
+| `tests/`, `prompts/`, `rules/` | tests, instructions for the model, test questions |
 
 ```sh
 python3 invest.py test
 ```
 
-Další příkazy: `watch [DTM RPM]` (jen události), `journal` (hypotézy), `copilot [--out CESTA]` (jen soubor pro asistenta), `add AAPL` / `remove AAPL` (změna seznamu bez dotazu), `screen`, `eval`, `card`, `search`, `ask`, `serve`. Volba `--offline` použije uložené kopie ze SEC.
+Other commands: `watch [DTM RPM]` (events only), `journal` (hypotheses), `copilot [--out PATH]` (only the file for the assistant), `add AAPL` / `remove AAPL` (change the list without asking), `screen`, `eval`, `card`, `search`, `ask`, `serve`. The option `--offline` uses saved copies from the SEC.
 
-`daily` přepočítá karty 20 firem ze souboru `watchlist.json` (ne vašeho seznamu) do `out/index.html` a došle zprávy, které dříve neodešly; souhrn ani obrázek nedělá.
+`daily` rebuilds the cards of the 20 companies in `watchlist.json` (not your list) into `out/index.html` and sends messages that could not be sent earlier; it makes no summary and no picture.
 
 ---
 
-Autor: Yaroslav Mykolaienko. Vytvořeno s AI agenty pro psaní kódu.
+Author: Yaroslav Mykolaienko. Built with AI coding agents.

@@ -1,9 +1,10 @@
 """Telegram assistant for the owner: short answers, a few allowed actions, the daily summary with a picture.
 
 Answers one chat only: the chat id in the settings file. The advice word is set by code:
-следить / проверить / ничего. The model (Codex CLI of this computer) only picks one action from a fixed
-list and answers questions with quotes; without it +TICKER, -TICKER, портфель, сводка and tickers work.
-A change of the list is made only after «да».
+watch, check or nothing (the program writes these words in Russian). The model (Codex CLI of this computer)
+only picks one action from a fixed list and answers questions with quotes; without it +TICKER, -TICKER,
+plain tickers and the commands портфель (portfolio) and сводка (summary) work. A change of the list is made only
+after «да» (yes).
 """
 import contextlib
 import hashlib
@@ -84,7 +85,8 @@ def named(url, name):
 
 
 def filing(doc):
-    """'отчет 8-K от 15.12' as a link; the form is 8-K when the codes are item numbers."""
+    """A link with the Russian text 'отчет 8-K от 15.12' (report 8-K of 15.12); the form is 8-K when the codes
+    are item numbers."""
     form = next((c for c in doc['codes'] if c.startswith(('10-', 'NT ', '8-K'))), '8-K')
     return named(doc['link'], f"отчет {form} от {short_date(doc['day'])}")
 
@@ -238,7 +240,7 @@ def watch(held):
 
 
 def daily_summary(out=None):
-    """The one daily chain, the same for `invest.py day`, the bot and «сводка»:
+    """The one daily chain, the same for `invest.py day`, the bot and «сводка» (summary):
     cards -> watch and hypotheses -> short text -> data/copilot/portfolio.md -> picture.
     Returns (text, picture or None)."""
     held = portfolio()
@@ -339,7 +341,7 @@ def checked(answer, found):
 
 
 def answer(question, ticker, model=codex, state=None):
-    """Up to three checked sentences and the advice word; quotes and links are kept for «подробнее»."""
+    """Up to three checked sentences and the advice word; quotes and links are kept for «подробнее» (details)."""
     state = {} if state is None else state
     f = firm(ticker)
     try:

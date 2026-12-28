@@ -57,7 +57,7 @@ def quotes(ticker, key, today, bench):
     try:
         share_splits = market.splits(ticker, key, today)
     except (RuntimeError, ValueError, KeyError, OSError):
-        share_splits = ()                     # a very sharp move is then shown as «проверь дробление»
+        share_splits = ()                     # a very sharp move is then shown as «проверь дробление» (check for a split)
     return market.movement(points, bench, share_splits), points[-1][0], points[-1][1]
 
 
@@ -112,7 +112,7 @@ def month_change(points):
 
 
 def stock(x):
-    """'акция за месяц подорожала на 4%'"""
+    """A Russian phrase such as 'акция за месяц подорожала на 4%' (the share rose 4% in a month)."""
     if abs(x) >= 0.4:       # the free data is not adjusted for share splits
         return 'цена акции за месяц изменилась очень резко: проверь, не было ли дробления акций'
     return f"акция за месяц {'подорожала' if x >= 0 else 'подешевела'} на {abs(x) * 100:.0f}%"
