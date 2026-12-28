@@ -189,7 +189,8 @@ def dispatch(a, ap):
             ap.error('these commands use the current date')
         if a.command == 'journal':
             sys.exit(hypotheses.show())
-        sys.exit(hypotheses.run([x for x in [a.who, a.question, *a.extra] if x], a.offline))
+        import bot                                        # without tickers: the same list the bot keeps
+        sys.exit(hypotheses.run([x for x in [a.who, a.question, *a.extra] if x] or bot.portfolio(), a.offline))
     if a.command == 'all':
         failed = 0
         for label, step in (('screen', lambda: screen_cmd(a.offline)), ('cards', lambda: daily_cmd(a.offline)),

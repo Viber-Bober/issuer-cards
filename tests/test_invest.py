@@ -211,9 +211,21 @@ class Service(unittest.TestCase):
         self.assertEqual(error.exception.code, 403)
 
     def test_daily_route(self):
-        summary = dict(data_date='d', total=20, built=20, changed=0, failed=[], changes=[])
-        with patch('cards.daily', return_value=summary), patch('service.log'), patch('bot.copilot'):   # no network
-            self.assertEqual(self.post('/daily')['built'], 20)
+        summary = dict(data_date='d', total=5, built=5, changed=0, failed=[], changes=[])
+        with patch('cards.daily', return_value=summary) as built, patch('service.log'), patch('bot.push') as push, \
+                patch('bot.portfolio', return_value=['EXM']), patch('bot.state_file', return_value=(None, {})), \
+                patch('cards.to_cik', return_value='0000000001'), \
+                patch('notify.settings', return_value=dict(TELEGRAM_TOKEN='fake', TELEGRAM_CHAT_ID='1')):   # no network
+            self.assertEqual(self.post('/daily')['built'], 5)
+        built.assert_called_once_with(refresh=True, firms=['0000000001'])   # the same list the bot keeps
+        push.assert_called_once()
+
+    def test_daily_route_runs_once_a_day(self):
+        with patch('bot.state_file', return_value=(None, {'sent': cards.today()})), patch('bot.portfolio', return_value=['EXM']), \
+                patch('cards.daily') as built, patch('bot.push') as push:
+            self.assertEqual(self.post('/daily')['skipped'], 'already sent today')
+        built.assert_not_called()
+        push.assert_not_called()
 
 
 class Telegram(unittest.TestCase):

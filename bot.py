@@ -55,6 +55,9 @@ HELP = ('Пиши обычными словами или коротко:\n'
         'портфель, сводка, гипотезы\n'
         'DTM - разбор в 3 строки; подробнее - все цифры и ссылки\n'
         'Совет только: следить / проверить / ничего. Не инвестиционный совет.')
+TRADE_WORDS = re.compile(r'\b(купить|купи|продать|продай|покупать|продавать|держать|вложить\w*|инвестировать)\b', re.I)
+
+
 class ModelDown(RuntimeError):
     pass
 
@@ -88,7 +91,7 @@ def filing(doc):
 
 def card_message(f):
     card = f['card']
-    word, why = advice(card, f['events'])
+    word, why = advice(card, f['events'], f.get('history'), price_view(f)[0])   # the word of the short card
     lines = [f"{f['ticker']} - {card['name'].rstrip('.')}. Отчеты SEC на {card['data_date']}.",
              f'Совет: {word}', f'Почему: {why}', '', 'Три формулы финансовых трудностей:',
              f"- Altman Z'': {score(card, FORMULAS[0])}; тревога ниже 1.1",
@@ -361,7 +364,7 @@ def answer(question, ticker, model=codex, state=None):
         link = named(p['link'], 'открыть в SEC') if p['link'].startswith('https://www.sec.gov/') else p['link']
         long += ['', f"- {s['text']}", f"  «{s['quote']}»", f"  {p['place']} {link}".rstrip()]
     state['details'] = '\n'.join(long + [END])
-    word, why = advice(f['card'], f['events'], f.get('history'))
+    word, why = advice(f['card'], f['events'], f.get('history'), price_view(f)[0])
     return '\n'.join([f"{f['ticker']}:"] + [s['text'] for s in kept]
                      + [f'Совет программы: {word} - {why}.', 'Цитаты и ссылки: напиши «подробнее».'])
 
@@ -403,6 +406,11 @@ def act(action, ticker, raw, text, state, model):
         return show_summary(state)
     if action == 'portfolio':
         return 'Твои компании (виртуальный портфель): ' + (', '.join(map(label, portfolio())) or 'пусто')
+    if action == 'none' and TRADE_WORDS.search(text):
+        no = 'Советов купить или продать не даю.'
+        if ticker and ticker in cards.tickers():
+            return no + ' Что есть по отчетам:\n' + show_card(ticker, state)
+        return no + ' Напиши тикер, покажу, что в отчетах.'
     ticker = ticker or (state.get('last') if action in ('card', 'question', 'hypothesis') else '')
     if action == 'none' or not ticker:
         return 'Не понял, что сделать или о какой компании речь.\n' + HELP
@@ -511,10 +519,15 @@ def deliver(env, out):
 
 def push(env, ticker=''):
     """Today's summary once, and one short card if a ticker is given."""
-    out = daily_summary()
-    deliver(env, out)
-    mark_sent()                                           # the running bot will not repeat it today
-    print('Отправлено в Telegram: сводка' + (' и картинка.' if out[1] else ', без картинки.'))
+    text, picture = daily_summary()
+    post(env, text)
+    mark_sent()                                           # from here on a retry must not send it again
+    if picture:
+        try:
+            notify.photo(env, picture, f'Сводка {cards.today()}')
+        except (RuntimeError, OSError):
+            picture = None
+    print('Отправлено в Telegram: сводка' + (' и картинка.' if picture else ', без картинки.'))
     if ticker:
         post(env, short_card(firm(ticker)))
         print('Отправлено в Telegram: разбор ' + ticker.upper() + '.')
@@ -545,6 +558,11 @@ def serve(env, model=codex, pause=5, at=''):
     chat = env['TELEGRAM_CHAT_ID'].strip()
     state, offset, started = {}, None, time.time()
     print('Бот работает. Напиши ему в Telegram. Остановить: Control+C.', flush=True)
+    if os.environ.get('COPILOT_OUT'):                     # the synced copy is checked at once, not tomorrow
+        try:
+            print('Файл для Copilot записан:', ', '.join(map(str, copilot()[1:])) or 'только в data/copilot', flush=True)
+        except Exception as error:
+            print('Файл для Copilot не записан:', type(error).__name__, flush=True)
     if at:
         print(f'Сводка уйдет сама раз в день после {at}, пока это окно открыто.', flush=True)
     retry = 0

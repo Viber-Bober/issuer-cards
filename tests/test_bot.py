@@ -7,6 +7,8 @@ import tempfile
 import threading
 import time
 import unittest
+import xml.etree.ElementTree as ET
+import zipfile
 from contextlib import redirect_stdout
 from datetime import date, timedelta
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -97,6 +99,28 @@ class Chat(unittest.TestCase):
         self.assertIn('тревога ниже 1.1', long)
         self.assertEqual(self.server.sent[0]['chat_id'], '42')
 
+    def same_word_everywhere(self, firm, word):
+        def model(prompt):
+            if 'last_ticker' in prompt:
+                return dict(action='question', ticker='EXM')
+            return dict(answer=[dict(text='Долг 500 миллионов, срок 2029.', ids=['P1'],
+                                     quote='We owe $500 million due in 2029.')])
+        with patch.object(bot, 'firm', return_value=firm):
+            short, long, reply = self.talk(update(1, 42, 'EXM'), update(2, 42, 'подробнее'),
+                                           update(3, 42, 'что с долгом?'), model=model)
+        self.assertTrue(short.startswith(f'Example Co (EXM), отрасль не указана: {word}.'), short)
+        self.assertIn(f'Совет: {word}', long)
+        self.assertIn(f'Совет программы: {word}', reply)
+
+    def test_old_debt_gives_one_word_in_card_details_and_answer(self):
+        self.same_word_everywhere(dict(FIRM, history=dict(since=2024, years=3, note='')), 'следить')
+
+    def test_a_sharp_price_move_gives_one_word_in_card_details_and_answer(self):
+        big = dict(window='неделю', move=-0.08, market=None, since=date(2026, 12, 17))
+        calm = dict(FIRM, card=dict(CARD, rule='S4', flags=[], equity_usd=5))
+        with patch.object(bot, 'price_view', return_value=(big, 'Акция за неделю подешевела на 8%.', '')):
+            self.same_word_everywhere(calm, 'следить')
+
     def test_asking_in_words_without_a_model_shows_the_card(self):
         sent, = self.talk(update(1, 42, 'напиши мне EXM'))
         self.assertIn('(EXM)', sent)
@@ -131,6 +155,40 @@ class Chat(unittest.TestCase):
         self.assertIn('не записываю', sent[3])
         self.assertIn('EXM: долг вырастет', sent[4])
         self.assertNotIn('купить', sent[4])
+
+    def test_buy_or_sell_gets_a_plain_refusal_and_the_card(self):
+        sent, = self.talk(update(1, 42, 'стоит ли купить EXM?'), model=lambda prompt: dict(action='none', ticker='EXM'))
+        self.assertTrue(sent.startswith('Советов купить или продать не даю.'))
+        self.assertIn('(EXM)', sent)
+
+    def test_a_copy_that_cannot_be_written_does_not_stop_the_summary(self):
+        (self.root / 'file').write_text('x')
+        data = dict(today=date(2026, 12, 27), firms=[], failed=[], indicators=[], news=[], feeds_failed=[],
+                    has_key=False, price_error='')
+        with redirect_stdout(io.StringIO()):
+            written = summary.copilot_file(data, [], str(self.root / 'file' / 'copy.md'))
+        self.assertEqual(written, [self.root / 'data' / 'copilot' / 'portfolio.md'])
+
+    def test_a_synced_folder_also_gets_a_word_copy(self):
+        (self.root / 'sync').mkdir()
+        data = dict(today=date(2026, 12, 27), firms=[], failed=[], indicators=[], news=[], feeds_failed=[],
+                    has_key=False, price_error='')
+        written = summary.copilot_file(data, [('EXM', 'a < b & c')], str(self.root / 'sync'))
+        self.assertEqual([p.name for p in written], ['portfolio.md', 'portfolio.md', 'portfolio.docx'])
+        with zipfile.ZipFile(written[2]) as archive:
+            body = ET.fromstring(archive.read('word/document.xml'))
+            for name in archive.namelist():
+                ET.fromstring(archive.read(name))
+        self.assertIn('a < b & c', ''.join(body.itertext()))
+
+    def test_a_picture_that_does_not_go_out_does_not_send_the_text_twice(self):
+        env = dict(TELEGRAM_TOKEN='fake', TELEGRAM_CHAT_ID='1')
+        with patch.object(bot, 'daily_summary', return_value=('text', self.root / 'p.png')), \
+                patch.object(bot, 'post') as post, patch.object(bot, 'mark_sent') as sent, \
+                patch.object(bot.notify, 'photo', side_effect=RuntimeError('down')), redirect_stdout(io.StringIO()):
+            self.assertEqual(bot.push(env), 0)
+        post.assert_called_once()
+        sent.assert_called_once()
 
     def test_question_without_a_model_says_so_and_sends_the_short_card(self):
         sent, = self.talk(update(1, 42, 'EXM что с долгом?'))

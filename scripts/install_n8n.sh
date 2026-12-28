@@ -1,7 +1,9 @@
 #!/bin/bash
-# Installs n8n and the card service of invest_v1 (no sudo), 127.0.0.1 only, autostart at login.
-#   bash scripts/install_n8n.sh         install or update, import and publish the workflow, start both
-#   bash scripts/install_n8n.sh --off   stop both and turn autostart off (nothing is deleted)
+# Installs n8n and the local service of this project (no sudo), 127.0.0.1 only, autostart at login.
+#   bash scripts/install_n8n.sh [PATH_TO_.env [FOLDER]]   install or update, import and publish the workflow, start both
+#     PATH_TO_.env: Telegram settings; an n8n already installed next to it is reused
+#     FOLDER: one more copy of the file for the assistant
+#   bash scripts/install_n8n.sh --off                     stop both and turn autostart off (nothing is deleted)
 # Must run with the bash 3.2 and the tools that ship with macOS.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -18,6 +20,7 @@ stop() {  # bootout can return before the job is gone, so wait for it
   die "Cannot stop $1"
 }
 
+ENVFILE=""; COPILOT=""
 case "${1:-}" in
   "") ;;
   --off)
@@ -27,7 +30,10 @@ case "${1:-}" in
     done
     echo "Stopped. Autostart is off."
     exit 0 ;;
-  *) die "Usage: bash scripts/install_n8n.sh [--off]" ;;
+  *)
+    [ -f "$1" ] || die "Usage: bash scripts/install_n8n.sh [PATH_TO_.env [FOLDER]] | --off"
+    ENVFILE="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
+    COPILOT="${2:-}" ;;
 esac
 
 [ "$(uname -s)" = Darwin ] || die "This script is for macOS."
@@ -43,6 +49,10 @@ if [ "$PY" = /usr/bin/python3 ] && ! xcode-select -p >/dev/null 2>&1; then PY=""
   || die "Python 3.9+ is needed. Run: xcode-select --install"
 PY="$("$PY" -c 'import sys; print(sys.executable)')"
 
+# reuse the n8n installed next to the settings file, so nothing is downloaded twice and the login stays
+if [ -n "$ENVFILE" ] && [ ! -d "$ROOT/.local/n8n" ] && [ -d "$(dirname "$ENVFILE")/.local/n8n" ]; then
+  LOCAL="$(dirname "$ENVFILE")/.local"; APP="$LOCAL/n8n"; DATA="$LOCAL/n8n-data"
+fi
 mkdir -p "$APP" "$DATA" "$AGENTS"
 node_ok() { command -v node >/dev/null && node -e 'process.exit(process.versions.node.split(".")[0]==="24"?0:1)'; }
 if [ -x "$LOCAL/node/bin/node" ]; then export PATH="$LOCAL/node/bin:$PATH"; fi
@@ -59,10 +69,12 @@ if ! node_ok; then
 fi
 NODE="$(command -v node)"
 
-# Recent npm runs install scripts only for listed packages; n8n needs these two native modules.
-printf '%s\n' '{"private":true,"allowScripts":{"sqlite3":true,"isolated-vm":true}}' > "$APP/package.json"
-npm install --prefix "$APP" --no-audit --no-fund "n8n@$N8N_VERSION"
-npm rebuild --prefix "$APP" sqlite3 isolated-vm
+if ! grep -q "\"version\": \"$N8N_VERSION\"" "$APP/node_modules/n8n/package.json" 2>/dev/null; then
+  # Recent npm runs install scripts only for listed packages; n8n needs these two native modules.
+  printf '%s\n' '{"private":true,"allowScripts":{"sqlite3":true,"isolated-vm":true}}' > "$APP/package.json"
+  npm install --prefix "$APP" --no-audit --no-fund "n8n@$N8N_VERSION"
+  npm rebuild --prefix "$APP" sqlite3 isolated-vm
+fi
 (cd "$APP" && "$NODE" -e 'require("sqlite3"); require("isolated-vm")') \
   || die "n8n native modules did not build. Run: xcode-select --install, then this script again."
 BIN="$APP/node_modules/n8n/bin/n8n"
@@ -93,6 +105,8 @@ agent() {  # label, log name, program and arguments
              N8N_RUNNERS_BROKER_PORT N8N_SECURE_COOKIE N8N_DIAGNOSTICS_ENABLED N8N_VERSION_NOTIFICATIONS_ENABLED; do
       echo "<key>$v</key><string>${!v}</string>"
     done
+    [ -z "$ENVFILE" ] || echo "<key>NOTIFY_ENV</key><string>$ENVFILE</string>"
+    [ -z "$COPILOT" ] || echo "<key>COPILOT_OUT</key><string>$COPILOT</string>"
     echo '</dict>'
     echo "<key>WorkingDirectory</key><string>$ROOT</string>"
     echo '<key>RunAtLoad</key><true/><key>KeepAlive</key><true/>'
@@ -111,8 +125,8 @@ up() { for _ in $(seq 1 90); do curl -s -o /dev/null "$1" && return 0; sleep 2; 
 up http://127.0.0.1:8766/health || die "service.py does not answer, see $LOCAL/service.log"
 up http://127.0.0.1:5680/healthz || die "n8n does not answer, see $LOCAL/n8n.log"
 
-[ -s "$ROOT/sec_contact.txt" ] || echo "No sec_contact.txt: annual report texts cannot be downloaded (put one line: Name email)."
-[ -f "$ROOT/.env" ] || echo "No .env with TELEGRAM_TOKEN and TELEGRAM_CHAT_ID: notices go to out/outbox.txt."
+[ -s "$ROOT/sec_contact.txt" ] || [ -s "$(dirname "${ENVFILE:-$ROOT/x}")/sec_contact.txt" ] || echo "No sec_contact.txt: annual report texts cannot be downloaded (put one line: Name email)."
+[ -n "$ENVFILE" ] || echo "No settings file given: Telegram is used only if .env here has TELEGRAM_TOKEN and TELEGRAM_CHAT_ID."
 echo "Running: n8n http://127.0.0.1:5680 (create your local account now), card service 127.0.0.1:8766."
-echo "Workflow: Invest - daily SEC cards, every day at 07:13 Prague time."
+echo "Workflow: Invest - daily chain. It looks every hour from 07:13 to 22:13 (Prague) and runs once a day."
 echo "Turn off: bash scripts/install_n8n.sh --off"

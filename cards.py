@@ -323,9 +323,9 @@ def backup():
         return 'failed'
 
 
-def daily(refresh=True, cutoff=None):
+def daily(refresh=True, cutoff=None, firms=None):
     cutoff = cutoff or today()
-    watch = json.loads((ROOT / 'watchlist.json').read_text())
+    watch = firms or json.loads((ROOT / 'watchlist.json').read_text())   # firms: CIK numbers
     threshold = screen_threshold()
     built, changes, failed = [], [], []
     for cik in watch:
@@ -334,7 +334,7 @@ def daily(refresh=True, cutoff=None):
             built.append(card)
             if change:
                 changes.append(change)
-        except Exception as error:  # one firm must not stop the other nineteen
+        except Exception as error:  # one firm must not stop the others
             failed.append(dict(cik=cik, error=f'{type(error).__name__}: {error}'[:200]))
     rules = {}
     for c in built:

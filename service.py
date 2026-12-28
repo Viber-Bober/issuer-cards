@@ -1,10 +1,11 @@
-"""Local service for n8n, 127.0.0.1 only. POST /daily builds the cards, POST /notify reports changes.
+"""Local service for n8n, 127.0.0.1 only. POST /daily runs the daily chain, POST /notify sends a short note.
 
 n8n does the timing and catches failures; all computing stays in Python.
 """
 import contextlib
 import io
 import json
+import os
 import sys
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -24,17 +25,29 @@ def log(entry):
 
 
 def daily(body):
+    """n8n calls this every hour from 07:13 to 22:13, so a computer that slept still gets its day.
+    The chain runs once a day for the list the bot keeps: cards, watch, summary with picture, file for the
+    assistant, Telegram. Later calls on the same day do nothing."""
+    import bot
+    today = cards.today()
+    held = bot.portfolio()
+    if not held or bot.state_file()[1].get('sent') == today:
+        reason = 'already sent today' if held else 'the list is empty'
+        return dict(data_date=today, skipped=reason, total=0, built=0, changed=0, failed=[])
+    if os.environ.get('NOTIFY_ENV'):
+        bot.contact_from(os.environ['NOTIFY_ENV'])
     with contextlib.redirect_stdout(io.StringIO()):
-        s = cards.daily(refresh=bool(body.get('refresh', True)))
+        s = cards.daily(refresh=bool(body.get('refresh', True)), firms=[cards.to_cik(t) for t in held])
     log(dict(step='daily', built=s['built'], total=s['total'], changed=s['changed'], failed=len(s['failed'])))
     if not s['built']:
         raise RuntimeError('no card was built')
-    try:
-        import bot
-        bot.copilot()
-        log(dict(step='copilot', written=True))
-    except Exception as failure:                          # the cards are already built
-        log(dict(step='copilot', failed=type(failure).__name__))
+    env = notify.settings()
+    with contextlib.redirect_stdout(io.StringIO()):
+        if env.get('TELEGRAM_TOKEN') and env.get('TELEGRAM_CHAT_ID'):
+            bot.push(env)
+        else:
+            bot.copilot()
+    log(dict(step='summary', sent=bool(env.get('TELEGRAM_TOKEN') and env.get('TELEGRAM_CHAT_ID'))))
     return s
 
 

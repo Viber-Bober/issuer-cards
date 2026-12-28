@@ -1,5 +1,6 @@
 """The daily summary: a short text to read and one picture under it."""
 import html
+import io
 import json
 import re
 import shutil
@@ -7,6 +8,7 @@ import subprocess
 import tempfile
 import textwrap
 import xml.etree.ElementTree as ET
+import zipfile
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -322,17 +324,53 @@ def copilot_text(data, new=()):
     return ('\n'.join(lines) + '\n')[:7999]
 
 
+def docx(markdown):
+    """The same text as a Word file: Copilot Studio reads .docx from OneDrive, not .md."""
+    rows = []
+    for line in markdown.split('\n'):
+        level = len(line) - len(line.lstrip('#'))
+        size = {1: 32, 2: 28}.get(level)
+        bold = f'<w:rPr><w:b/><w:sz w:val="{size}"/></w:rPr>' if size else ''
+        words = html.escape(line[level:].strip() if size else line, quote=False)
+        rows.append(f'<w:p><w:r>{bold}<w:t xml:space="preserve">{words}</w:t></w:r></w:p>')
+    package = 'http://schemas.openxmlformats.org/package/2006'
+    office = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+    parts = {
+        '[Content_Types].xml': f'<Types xmlns="{package}/content-types">'
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            '<Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" '
+            'ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+        '_rels/.rels': f'<Relationships xmlns="{package}/relationships"><Relationship Id="rId1" '
+            f'Type="{office}/officeDocument" Target="word/document.xml"/></Relationships>',
+        'word/document.xml': '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            f'<w:body>{"".join(rows)}</w:body></w:document>'}
+    packed = io.BytesIO()
+    with zipfile.ZipFile(packed, 'w', zipfile.ZIP_DEFLATED) as archive:
+        for name, xml in parts.items():
+            archive.writestr(name, '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' + xml)
+    return packed.getvalue()
+
+
 def copilot_file(data, new=(), out=None):
-    """Writes data/copilot/portfolio.md, and a copy to `out` (a file or a folder) when given."""
+    """Writes data/copilot/portfolio.md, and a copy to `out` (a file or a folder) when given.
+    A folder, for example one that OneDrive syncs, also gets portfolio.docx."""
     body = copilot_text(data, new)
     paths = [ROOT / 'data' / 'copilot' / 'portfolio.md']
     if out:
         target = Path(out).expanduser()
-        paths.append(target / 'portfolio.md' if target.is_dir() else target)
+        paths += [target / 'portfolio.md', target / 'portfolio.docx'] if target.is_dir() else [target]
+    written = []
     for path in paths:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(body, encoding='utf-8')
-    return paths
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(docx(body) if path.suffix == '.docx' else body.encode('utf-8'))
+        except OSError as error:
+            if path == paths[0]:
+                raise
+            print(f'Копия для помощника не записана ({type(error).__name__}): {path}', flush=True)   # the summary still goes
+            continue
+        written.append(path)
+    return written
 
 
 # One palette for the picture, the web page, the map and the diagrams.
